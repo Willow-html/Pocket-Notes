@@ -159,10 +159,10 @@
             ☑️ 全部清單
           </button>
           <button type="button" data-filter-type="list_done" class="type-chip h-7 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
-            ✅ 清單全完成
+            ✅ 已完成清單
           </button>
           <button type="button" data-filter-type="list_undone" class="type-chip h-7 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
-            ⏳ 清單未完成
+            ⏳ 未完成清單
           </button>
         </div>
       </div>
@@ -1496,7 +1496,7 @@
           renderItems();
         });
 
-        // 類型與狀態分頁篩選（全部 / 便簽 / 全部清單 / 清單全完成 / 清單未完成）
+        // 類型與狀態分頁篩選（全部 / 便簽 / 全部清單 / 已完成清單 / 未完成清單）
         el.typeFilterBar.addEventListener('click', (e) => {
           const btn = e.target.closest('[data-filter-type]');
           if (!btn) return;
