@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Pocket Notes · 隨手便簽與清單</title>
+
+  <!-- PWA & 手機主畫面全螢幕體驗設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pocket Notes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+
+  <!-- 內嵌 SVG 圖示（瀏覽器頁籤與加入手機主畫面圖示） -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%23eab308'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23bg)'/%3E%3Cpath d='M120 104h272c17.7 0 32 14.3 32 32v200l-88 88H120c-17.7 0-32-14.3-32-32V136c0-17.7 14.3-32 32-32z' fill='%23fef9c3'/%3E%3Cpath d='M336 424v-64c0-13.3 10.7-24 24-24h64l-88 88z' fill='%23fde047'/%3E%3Cpath d='M156 206l22 22 44-44' fill='none' stroke='%23ca8a04' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='246' y='196' width='120' height='20' rx='10' fill='%23ca8a04'/%3E%3Crect x='152' y='268' width='214' height='18' rx='9' fill='%23a16207' fill-opacity='0.6'/%3E%3Crect x='152' y='312' width='156' height='18' rx='9' fill='%23a16207' fill-opacity='0.6'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="icon.png">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', '"PingFang TC"', '"Microsoft JhengHei"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      font-size: 16px; /* 小（預設與原版相同）：16px；中：18px；大：20px */
+      transition: font-size 0.15s ease;
+    }
+
+    body {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(100px, calc(env(safe-area-inset-bottom) + 88px));
+      overscroll-behavior-y: contain;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    html.dark input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+    }
+
+    .line-clamp-5 {
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 完成項目劃掉與淡化過渡動畫 */
+    .todo-text {
+      transition: color 0.2s ease, opacity 0.2s ease;
+    }
+    .todo-done .todo-text {
+      text-decoration: line-through;
+      text-decoration-thickness: 1.8px;
+      opacity: 0.52;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen antialiased selection:bg-amber-300 selection:text-slate-900">
+
+  <!-- 主容器 -->
+  <div class="max-w-4xl mx-auto px-4">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-20 -mx-4 px-4 py-3 bg-slate-100/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
+      <!-- 第一行：Logo 與主標題 + 備份與深淺色切換 -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center text-slate-900 shadow-sm shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4"/>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+            </svg>
+          </div>
+          <div class="flex items-baseline gap-1.5 flex-wrap min-w-0">
+            <h1 class="text-lg font-extrabold tracking-tight leading-tight">Pocket Notes</h1>
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">便簽與清單</span>
+          </div>
+        </div>
+
+        <!-- 右側工具按鈕（備份還原、深淺色切換） -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="btnBackupModal" class="h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition" title="備份與還原">
+            <svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>備份</span>
+          </button>
+
+          <button type="button" id="btnThemeToggle" class="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-sm active:scale-95 transition shrink-0" aria-label="切換深淺色模式" title="切換深淺色模式">
+            <!-- 圖示由 JS 動態注入 -->
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二行：統計資訊 + 獨立字號大小切換器（小 / 中 / 大） -->
+      <div class="mt-2.5 flex items-center justify-between gap-2">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400" id="noteStatsText">共 0 則項目</p>
+
+        <div class="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs shrink-0" id="fontSizeGroup" role="group" aria-label="調整字體大小">
+          <span class="pl-2 pr-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 select-none">字號</span>
+          <button type="button" data-font-size="small" class="font-size-btn h-7 px-2.5 rounded-lg text-xs font-extrabold transition" title="字體大小：小（預設）">小</button>
+          <button type="button" data-font-size="medium" class="font-size-btn h-7 px-2.5 rounded-lg text-xs font-bold transition" title="字體大小：中">中</button>
+          <button type="button" data-font-size="large" class="font-size-btn h-7 px-2.5 rounded-lg text-xs font-bold transition" title="字體大小：大">大</button>
+        </div>
+      </div>
+
+      <!-- 搜尋列與排序 -->
+      <div class="mt-2.5 flex items-center gap-2">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" id="searchInput" placeholder="搜尋標題、便簽、清單或分類名稱..." class="w-full h-11 pl-10 pr-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/60 focus:border-amber-400 transition">
+          <button type="button" id="btnClearSearch" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-200 items-center justify-center text-xs" aria-label="清除搜尋">✕</button>
+        </div>
+
+        <select id="sortSelect" aria-label="排序方式" class="h-11 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400/60 shrink-0">
+          <option value="dateDesc">日期新→舊</option>
+          <option value="dateAsc">日期舊→新</option>
+          <option value="updatedDesc">最近編輯</option>
+        </select>
+      </div>
+
+      <!-- 類型與清單完成狀態分頁列 -->
+      <div class="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shrink-0" id="typeFilterBar">
+          <button type="button" data-filter-type="all" class="type-chip h-7 px-3 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs transition">
+            全部
+          </button>
+          <button type="button" data-filter-type="note" class="type-chip h-7 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
+            📝 便簽
+          </button>
+          <button type="button" data-filter-type="list" class="type-chip h-7 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
+            ☑️ 全部清單
+          </button>
+          <button type="button" data-filter-type="list_done" class="type-chip h-7 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
+            ✅ 清單全完成
+          </button>
+          <button type="button" data-filter-type="list_undone" class="type-chip h-7 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
+            ⏳ 清單未完成
+          </button>
+        </div>
+      </div>
+
+      <!-- 顏色標籤篩選列 -->
+      <div class="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div class="flex items-center gap-1.5 shrink-0" id="colorFilterBar"></div>
+        <button type="button" id="btnQuickEditColors" class="h-8 px-2.5 rounded-full text-xs font-bold bg-slate-200/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 shrink-0 transition" title="自訂顏色分類名稱">
+          ✎ 分類名
+        </button>
+      </div>
+    </header>
+
+    <!-- 卡片清單網格容器 -->
+    <main class="mt-4">
+      <div id="notesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 items-start">
+        <!-- 便簽與待辦清單卡片由 JS 動態渲染 -->
+      </div>
+
+      <!-- 空狀態畫面 -->
+      <div id="emptyState" class="hidden text-center py-16 px-4">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-100 dark:bg-amber-500/15 text-amber-500 flex items-center justify-center">
+          <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+          </svg>
+        </div>
+        <h2 class="text-base font-extrabold text-slate-800 dark:text-slate-100" id="emptyTitle">還沒有任何項目</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1" id="emptyDesc">點擊下方按鈕選擇加入「便簽」或「待辦清單」！</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- 底部懸浮雙選擇按鈕列（快速選擇加入「便簽」或「待辦清單」） -->
+  <div class="fixed right-4 left-4 sm:left-auto sm:right-6 z-30 flex items-center justify-end gap-2.5 pointer-events-none" style="bottom: max(20px, env(safe-area-inset-bottom));">
+    <button type="button" id="btnNewNote" class="pointer-events-auto h-13 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/25 flex items-center gap-2 active:scale-95 transition">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="12" y1="18" x2="12" y2="12"/>
+        <line x1="9" y1="15" x2="15" y2="15"/>
+      </svg>
+      <span>＋ 便簽</span>
+    </button>
+
+    <button type="button" id="btnNewList" class="pointer-events-auto h-13 py-3.5 px-4 rounded-2xl bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950 font-extrabold text-sm shadow-lg shadow-slate-900/25 dark:shadow-sky-500/25 flex items-center gap-2 active:scale-95 transition">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 11 12 14 22 4"/>
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+      </svg>
+      <span>＋ 待辦清單</span>
+    </button>
+  </div>
+
+  <!-- 新增 / 編輯彈窗 (Bottom Sheet / Modal) -->
+  <div id="editorModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div id="editorPanel" class="w-full max-w-lg max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden transition-colors duration-200" style="padding-bottom: max(18px, env(safe-area-inset-bottom));">
+      <!-- 頂部標題列 -->
+      <div class="px-5 pt-3.5 pb-2.5 flex items-center justify-between border-b border-black/5 dark:border-white/10 shrink-0">
+        <div class="flex items-center gap-2">
+          <h2 id="modalTitle" class="text-base font-extrabold">新增項目</h2>
+          <button type="button" id="btnModalPin" class="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 transition" title="釘選置頂">
+            <span>📌</span>
+            <span id="modalPinText">釘選</span>
+          </button>
+        </div>
+
+        <button type="button" id="btnCloseEditor" class="w-9 h-9 rounded-xl bg-black/5 dark:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 font-bold active:scale-95 transition" aria-label="關閉視窗">
+          ✕
+        </button>
+      </div>
+
+      <!-- 可捲動表單內容 -->
+      <form id="noteForm" class="p-5 space-y-4 overflow-y-auto flex-1">
+        <input type="hidden" id="noteIdInput">
+
+        <!-- 模式切換器：選擇「便簽」或「待辦清單」 -->
+        <div>
+          <span class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">建立類型</span>
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10">
+            <button type="button" id="modeBtnNote" class="h-10 rounded-lg text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
+              <span>📝</span>
+              <span>便簽 (純文字)</span>
+            </button>
+            <button type="button" id="modeBtnList" class="h-10 rounded-lg text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
+              <span>☑️</span>
+              <span>待辦清單 (List)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 標題與日期 -->
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+          <div class="sm:col-span-3">
+            <label for="noteTitleInput" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">標題</label>
+            <input type="text" id="noteTitleInput" placeholder="輸入標題（例如：今日待辦、採買清單）" maxlength="50" class="w-full h-11 px-3.5 rounded-xl bg-white/85 dark:bg-slate-950/60 border border-slate-300/80 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+          </div>
+
+          <div class="sm:col-span-2">
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="noteDateInput" class="text-xs font-bold text-slate-600 dark:text-slate-300">日期</label>
+              <button type="button" id="btnSetTodayDate" class="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline">設為今天</button>
+            </div>
+            <input type="date" id="noteDateInput" required class="w-full h-11 px-3 rounded-xl bg-white/85 dark:bg-slate-950/60 border border-slate-300/80 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+          </div>
+        </div>
+
+        <!-- 卡片底色選擇與自訂名稱 -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold text-slate-600 dark:text-slate-300">卡片顏色</span>
+              <span id="selectedColorNameBadge" class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200">黃</span>
+            </div>
+            <button type="button" id="btnEditColorNames" class="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1">
+              <span>✎ 自訂顏色名稱</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-3" id="colorPickerGroup">
+            <button type="button" data-color="yellow" class="color-swatch w-9 h-9 rounded-full bg-amber-200 border-2 border-amber-400 flex items-center justify-center text-slate-900 font-bold shadow-2xs transition transform active:scale-90" aria-label="黃" title="黃">✓</button>
+            <button type="button" data-color="blue" class="color-swatch w-9 h-9 rounded-full bg-sky-200 border-2 border-sky-400 flex items-center justify-center text-slate-900 font-bold shadow-2xs transition transform active:scale-90" aria-label="藍" title="藍"></button>
+            <button type="button" data-color="green" class="color-swatch w-9 h-9 rounded-full bg-emerald-200 border-2 border-emerald-400 flex items-center justify-center text-slate-900 font-bold shadow-2xs transition transform active:scale-90" aria-label="綠" title="綠"></button>
+            <button type="button" data-color="pink" class="color-swatch w-9 h-9 rounded-full bg-rose-200 border-2 border-rose-400 flex items-center justify-center text-slate-900 font-bold shadow-2xs transition transform active:scale-90" aria-label="粉" title="粉"></button>
+            <button type="button" data-color="white" class="color-swatch w-9 h-9 rounded-full bg-white border-2 border-slate-300 flex items-center justify-center text-slate-900 font-bold shadow-2xs transition transform active:scale-90" aria-label="白" title="白"></button>
+          </div>
+        </div>
+
+        <!-- 模式 A：純文字便簽輸入區 -->
+        <div id="noteContentSection">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="noteContentInput" class="text-xs font-bold text-slate-600 dark:text-slate-300">便簽內容</label>
+            <span id="charCountText" class="text-xs text-slate-400">0 字</span>
+          </div>
+          <textarea id="noteContentInput" rows="5" placeholder="在這裡寫下你的隨手筆記、靈感或備忘..." class="w-full p-3.5 rounded-xl bg-white/85 dark:bg-slate-950/60 border border-slate-300/80 dark:border-slate-700 text-sm leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+        </div>
+
+        <!-- 模式 B：待辦清單 (To-Do Checklist) 編輯區 -->
+        <div id="checklistSection" class="hidden space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="newTodoInput" class="text-xs font-bold text-slate-600 dark:text-slate-300">待辦事項清單（勾選可劃掉）</label>
+            <span id="modalTodoProgress" class="text-xs font-bold text-slate-500 dark:text-slate-400">0 / 0 完成</span>
+          </div>
+
+          <!-- 新增單筆待辦輸入框 -->
+          <div class="flex items-center gap-2">
+            <input type="text" id="newTodoInput" placeholder="輸入要做什麼（按 Enter 或右側＋加入）..." class="flex-1 h-11 px-3.5 rounded-xl bg-white/90 dark:bg-slate-950/60 border border-slate-300/80 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-400">
+            <button type="button" id="btnAddTodoItem" class="h-11 px-4 rounded-xl bg-slate-800 dark:bg-amber-400 text-white dark:text-slate-950 font-extrabold text-sm shrink-0 active:scale-95 transition">
+              ＋ 加入
+            </button>
+          </div>
+
+          <!-- 清單項目列表 -->
+          <div id="modalTodoList" class="space-y-2 max-h-56 overflow-y-auto pr-0.5">
+            <!-- 清單項目由 JS 動態渲染 -->
+          </div>
+        </div>
+
+        <!-- 底部操作按鈕 -->
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btnModalDelete" class="hidden h-12 px-4 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold text-sm active:scale-95 transition">
+            刪除
+          </button>
+          <button type="submit" class="flex-1 h-12 rounded-xl bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-extrabold text-sm shadow-md active:scale-98 transition">
+            儲存
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 自訂顏色名稱彈窗 -->
+  <div id="colorNamesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="colorNamesModalTitle">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="colorNamesModalTitle" class="text-base font-extrabold">自訂顏色分類名稱</h3>
+        <button type="button" id="btnCloseColorNames" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">為每種卡片顏色設定專屬標籤名稱（例如：工作、購物、靈感）。</p>
+
+      <form id="colorNamesForm" class="space-y-2.5">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-amber-300 border border-amber-400 shrink-0"></span>
+          <input type="text" data-color-name-input="yellow" maxlength="10" placeholder="預設：黃" class="flex-1 h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-sky-300 border border-sky-400 shrink-0"></span>
+          <input type="text" data-color-name-input="blue" maxlength="10" placeholder="預設：藍" class="flex-1 h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-emerald-300 border border-emerald-400 shrink-0"></span>
+          <input type="text" data-color-name-input="green" maxlength="10" placeholder="預設：綠" class="flex-1 h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-rose-300 border border-rose-400 shrink-0"></span>
+          <input type="text" data-color-name-input="pink" maxlength="10" placeholder="預設：粉" class="flex-1 h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-slate-100 border border-slate-400 shrink-0"></span>
+          <input type="text" data-color-name-input="white" maxlength="10" placeholder="預設：白" class="flex-1 h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+        </div>
+
+        <div class="pt-3 flex items-center gap-2">
+          <button type="button" id="btnResetColorNames" class="h-11 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs active:scale-95 transition">還原預設</button>
+          <button type="submit" class="flex-1 h-11 rounded-xl bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-extrabold text-sm active:scale-98 transition">套用名稱</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 自訂刪除確認彈窗 -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl text-center">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xl">
+        🗑️
+      </div>
+      <h3 class="text-base font-extrabold">確定要刪除這張卡片嗎？</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5" id="confirmNoteTitle">刪除後將無法復原。</p>
+      <div class="mt-5 grid grid-cols-2 gap-2.5">
+        <button type="button" id="btnCancelDelete" class="h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm active:scale-95 transition">取消</button>
+        <button type="button" id="btnConfirmDelete" class="h-11 rounded-xl bg-rose-600 text-white font-bold text-sm active:scale-95 transition">確定刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 備份與還原彈窗 -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold">備份與還原資料</h3>
+        <button type="button" id="btnCloseBackup" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-4">
+        所有便簽、待辦清單與自訂顏色名稱皆儲存在此手機瀏覽器中。更換手機或清除快取前，建議先匯出 <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono">.json</code> 備份檔。
+      </p>
+
+      <div class="space-y-3">
+        <button type="button" id="btnExportJson" class="w-full h-12 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-98 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>匯出全部資料 (.json)</span>
+        </button>
+
+        <label class="w-full h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer active:scale-98 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>從備份檔匯入還原 (.json)</span>
+          <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示氣泡 (Toast) -->
+  <div id="toast" class="fixed left-1/2 -translate-x-1/2 translate-y-24 opacity-0 pointer-events-none z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-bold shadow-xl transition-all duration-300 whitespace-nowrap" style="bottom: max(92px, calc(env(safe-area-inset-bottom) + 80px));"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // 本機儲存鍵值
+      const STORAGE_NOTES_KEY = 'pocket_notes_items_v2';
+      const STORAGE_LEGACY_KEY = 'mobile_sticky_notes_v1';
+      const STORAGE_THEME_KEY = 'pocket_notes_theme_v1';
+      const STORAGE_COLOR_NAMES_KEY = 'pocket_notes_color_names_v1';
+      const STORAGE_FONT_SIZE_KEY = 'pocket_notes_font_size_v1';
+
+      // 字號設定對照表（「小」維持 16px，與原版完全一致）
+      const FONT_SIZE_PRESETS = {
+        small: { px: '16px', label: '小（預設）' },
+        medium: { px: '18px', label: '中' },
+        large: { px: '20px', label: '大' }
+      };
+
+      // 預設顏色名稱
+      const DEFAULT_COLOR_NAMES = {
+        yellow: '黃',
+        blue: '藍',
+        green: '綠',
+        pink: '粉',
+        white: '白'
+      };
+
+      const COLOR_KEYS = ['yellow', 'blue', 'green', 'pink', 'white'];
+
+      // 五種卡片色票樣式定義
+      const COLOR_THEMES = {
+        yellow: {
+          dot: 'bg-amber-300 border-amber-400',
+          card: 'bg-amber-100/95 border-amber-300/80 text-slate-900 dark:bg-amber-950/60 dark:border-amber-700/60 dark:text-amber-50',
+          panel: 'bg-amber-50 dark:bg-slate-900',
+          badge: 'bg-amber-200/80 text-amber-900 dark:bg-amber-800/60 dark:text-amber-200',
+          barFill: 'bg-amber-500 dark:bg-amber-400',
+          checkAccent: 'accent-amber-600 dark:accent-amber-400'
+        },
+        blue: {
+          dot: 'bg-sky-300 border-sky-400',
+          card: 'bg-sky-100/95 border-sky-300/80 text-slate-900 dark:bg-sky-950/60 dark:border-sky-700/60 dark:text-sky-50',
+          panel: 'bg-sky-50 dark:bg-slate-900',
+          badge: 'bg-sky-200/80 text-sky-900 dark:bg-sky-800/60 dark:text-sky-200',
+          barFill: 'bg-sky-500 dark:bg-sky-400',
+          checkAccent: 'accent-sky-600 dark:accent-sky-400'
+        },
+        green: {
+          dot: 'bg-emerald-300 border-emerald-400',
+          card: 'bg-emerald-100/95 border-emerald-300/80 text-slate-900 dark:bg-emerald-950/60 dark:border-emerald-700/60 dark:text-emerald-50',
+          panel: 'bg-emerald-50 dark:bg-slate-900',
+          badge: 'bg-emerald-200/80 text-emerald-900 dark:bg-emerald-800/60 dark:text-emerald-200',
+          barFill: 'bg-emerald-500 dark:bg-emerald-400',
+          checkAccent: 'accent-emerald-600 dark:accent-emerald-400'
+        },
+        pink: {
+          dot: 'bg-rose-300 border-rose-400',
+          card: 'bg-rose-100/95 border-rose-300/80 text-slate-900 dark:bg-rose-950/60 dark:border-rose-700/60 dark:text-rose-50',
+          panel: 'bg-rose-50 dark:bg-slate-900',
+          badge: 'bg-rose-200/80 text-rose-900 dark:bg-rose-800/60 dark:text-rose-200',
+          barFill: 'bg-rose-500 dark:bg-rose-400',
+          checkAccent: 'accent-rose-600 dark:accent-rose-400'
+        },
+        white: {
+          dot: 'bg-slate-100 border-slate-400',
+          card: 'bg-white border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100',
+          panel: 'bg-white dark:bg-slate-900',
+          badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+          barFill: 'bg-slate-800 dark:bg-amber-400',
+          checkAccent: 'accent-slate-800 dark:accent-amber-400'
+        }
+      };
+
+      // 應用程式狀態
+      let items = [];
+      let colorNames = { ...DEFAULT_COLOR_NAMES };
+      let currentFontSize = 'small';
+      let filterType = 'all'; // 'all' | 'note' | 'list' | 'list_done' | 'list_undone'
+      let filterColor = 'all';
+      let searchQuery = '';
+      let sortOrder = 'dateDesc';
+
+      // 編輯器視窗狀態
+      let currentModalType = 'note'; // 'note' | 'list'
+      let currentModalColor = 'yellow';
+      let currentModalPinned = false;
+      let currentModalTodos = [];
+      let pendingDeleteId = null;
+
+      // DOM 元素快取
+      const el = {
+        notesGrid: document.getElementById('notesGrid'),
+        emptyState: document.getElementById('emptyState'),
+        emptyTitle: document.getElementById('emptyTitle'),
+        emptyDesc: document.getElementById('emptyDesc'),
+        noteStatsText: document.getElementById('noteStatsText'),
+        fontSizeGroup: document.getElementById('fontSizeGroup'),
+        searchInput: document.getElementById('searchInput'),
+        btnClearSearch: document.getElementById('btnClearSearch'),
+        sortSelect: document.getElementById('sortSelect'),
+        typeFilterBar: document.getElementById('typeFilterBar'),
+        colorFilterBar: document.getElementById('colorFilterBar'),
+        btnQuickEditColors: document.getElementById('btnQuickEditColors'),
+        btnNewNote: document.getElementById('btnNewNote'),
+        btnNewList: document.getElementById('btnNewList'),
+        btnThemeToggle: document.getElementById('btnThemeToggle'),
+        // 編輯器 Modal
+        editorModal: document.getElementById('editorModal'),
+        editorPanel: document.getElementById('editorPanel'),
+        modalTitle: document.getElementById('modalTitle'),
+        btnModalPin: document.getElementById('btnModalPin'),
+        modalPinText: document.getElementById('modalPinText'),
+        btnCloseEditor: document.getElementById('btnCloseEditor'),
+        noteForm: document.getElementById('noteForm'),
+        noteIdInput: document.getElementById('noteIdInput'),
+        modeBtnNote: document.getElementById('modeBtnNote'),
+        modeBtnList: document.getElementById('modeBtnList'),
+        noteTitleInput: document.getElementById('noteTitleInput'),
+        noteDateInput: document.getElementById('noteDateInput'),
+        btnSetTodayDate: document.getElementById('btnSetTodayDate'),
+        selectedColorNameBadge: document.getElementById('selectedColorNameBadge'),
+        btnEditColorNames: document.getElementById('btnEditColorNames'),
+        noteContentSection: document.getElementById('noteContentSection'),
+        noteContentInput: document.getElementById('noteContentInput'),
+        charCountText: document.getElementById('charCountText'),
+        checklistSection: document.getElementById('checklistSection'),
+        modalTodoProgress: document.getElementById('modalTodoProgress'),
+        newTodoInput: document.getElementById('newTodoInput'),
+        btnAddTodoItem: document.getElementById('btnAddTodoItem'),
+        modalTodoList: document.getElementById('modalTodoList'),
+        btnModalDelete: document.getElementById('btnModalDelete'),
+        // 自訂顏色名稱 Modal
+        colorNamesModal: document.getElementById('colorNamesModal'),
+        btnCloseColorNames: document.getElementById('btnCloseColorNames'),
+        colorNamesForm: document.getElementById('colorNamesForm'),
+        btnResetColorNames: document.getElementById('btnResetColorNames'),
+        // 刪除確認 Modal
+        confirmModal: document.getElementById('confirmModal'),
+        confirmNoteTitle: document.getElementById('confirmNoteTitle'),
+        btnCancelDelete: document.getElementById('btnCancelDelete'),
+        btnConfirmDelete: document.getElementById('btnConfirmDelete'),
+        // 備份還原 Modal
+        btnBackupModal: document.getElementById('btnBackupModal'),
+        backupModal: document.getElementById('backupModal'),
+        btnCloseBackup: document.getElementById('btnCloseBackup'),
+        btnExportJson: document.getElementById('btnExportJson'),
+        importFileInput: document.getElementById('importFileInput'),
+        toast: document.getElementById('toast')
+      };
+
+      // 套用字體大小（「小」= 16px，與原版完全一致）
+      function applyFontSize(sizeKey, notify = false) {
+        const preset = FONT_SIZE_PRESETS[sizeKey] ? sizeKey : 'small';
+        currentFontSize = preset;
+        document.documentElement.style.fontSize = FONT_SIZE_PRESETS[preset].px;
+
+        document.querySelectorAll('.font-size-btn').forEach((btn) => {
+          const isActive = btn.getAttribute('data-font-size') === preset;
+          btn.className = isActive
+            ? 'font-size-btn h-7 px-2.5 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950 shadow-2xs transition'
+            : 'font-size-btn h-7 px-2.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+        });
+
+        try {
+          localStorage.setItem(STORAGE_FONT_SIZE_KEY, preset);
+        } catch (e) {}
+
+        if (notify) {
+          showToast(`已切換為${FONT_SIZE_PRESETS[preset].label}字體`);
+        }
+      }
+
+      function initFontSize() {
+        let saved = 'small';
+        try {
+          const raw = localStorage.getItem(STORAGE_FONT_SIZE_KEY);
+          if (raw && FONT_SIZE_PRESETS[raw]) {
+            saved = raw;
+          }
+        } catch (e) {}
+        applyFontSize(saved, false);
+      }
+
+      // 取得今天日期字串 (YYYY-MM-DD)
+      function getTodayString() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      // 格式化日期顯示
+      function formatDisplayDate(dateStr) {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '未設定日期';
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const weekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+        const todayStr = getTodayString();
+        const prefix = dateStr === todayStr ? '今天 · ' : '';
+        return `${prefix}${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')} (${weekdays[dt.getDay()]})`;
+      }
+
+      // 顯示 Toast 提示
+      let toastTimer = null;
+      function showToast(message) {
+        el.toast.textContent = message;
+        el.toast.classList.remove('translate-y-24', 'opacity-0');
+        el.toast.classList.add('translate-y-0', 'opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('translate-y-24', 'opacity-0');
+          el.toast.classList.remove('translate-y-0', 'opacity-100');
+        }, 2200);
+      }
+
+      // 產生唯一 ID
+      function generateId(prefix = 'item') {
+        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      }
+
+      // 判斷清單是否已全數完成
+      function isListCompleted(item) {
+        if (item.type !== 'list' || !Array.isArray(item.todos) || item.todos.length === 0) {
+          return false;
+        }
+        return item.todos.every((t) => Boolean(t.done));
+      }
+
+      // 讀取與儲存自訂顏色名稱
+      function loadColorNames() {
+        try {
+          const saved = localStorage.getItem(STORAGE_COLOR_NAMES_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && typeof parsed === 'object') {
+              COLOR_KEYS.forEach((key) => {
+                const val = typeof parsed[key] === 'string' ? parsed[key].trim() : '';
+                colorNames[key] = val || DEFAULT_COLOR_NAMES[key];
+              });
+            }
+          }
+        } catch (e) {
+          console.error('讀取顏色名稱失敗:', e);
+        }
+      }
+
+      function saveColorNames() {
+        try {
+          localStorage.setItem(STORAGE_COLOR_NAMES_KEY, JSON.stringify(colorNames));
+        } catch (e) {
+          console.error('儲存顏色名稱失敗:', e);
+        }
+      }
+
+      // 渲染頂部顏色篩選列
+      function renderColorFilterBar() {
+        el.colorFilterBar.innerHTML = '';
+
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.setAttribute('data-filter-color', 'all');
+        allBtn.className = filterColor === 'all'
+          ? 'filter-chip active h-8 px-3 rounded-full text-xs font-bold bg-slate-800 text-white dark:bg-amber-400 dark:text-slate-950 shrink-0 transition'
+          : 'filter-chip h-8 px-2.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 shrink-0 transition';
+        allBtn.textContent = '全色';
+        el.colorFilterBar.appendChild(allBtn);
+
+        COLOR_KEYS.forEach((key) => {
+          const isActive = filterColor === key;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-filter-color', key);
+          btn.className = isActive
+            ? 'filter-chip active h-8 px-3 rounded-full text-xs font-bold bg-slate-800 text-white dark:bg-amber-400 dark:text-slate-950 flex items-center gap-1.5 shrink-0 transition'
+            : 'filter-chip h-8 px-2.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shrink-0 transition';
+
+          const dot = document.createElement('span');
+          dot.className = `w-3 h-3 rounded-full border shrink-0 ${COLOR_THEMES[key].dot}`;
+
+          const labelSpan = document.createElement('span');
+          labelSpan.textContent = colorNames[key] || DEFAULT_COLOR_NAMES[key];
+
+          btn.appendChild(dot);
+          btn.appendChild(labelSpan);
+          el.colorFilterBar.appendChild(btn);
+        });
+
+        // 同步更新編輯器色票的無障礙與提示標題
+        document.querySelectorAll('.color-swatch').forEach((swatch) => {
+          const key = swatch.getAttribute('data-color');
+          const name = colorNames[key] || DEFAULT_COLOR_NAMES[key];
+          swatch.setAttribute('aria-label', name);
+          swatch.setAttribute('title', name);
+        });
+      }
+
+      // 正規化單筆資料結構（相容舊版純便簽資料）
+      function normalizeItem(raw) {
+        const type = raw.type === 'list' ? 'list' : 'note';
+        const todos = Array.isArray(raw.todos)
+          ? raw.todos.map((t) => ({
+              id: t.id || generateId('todo'),
+              text: String(t.text || '').trim(),
+              done: Boolean(t.done)
+            })).filter((t) => t.text.length > 0)
+          : [];
+
+        return {
+          id: raw.id || generateId('item'),
+          type,
+          title: String(raw.title || ''),
+          date: /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : getTodayString(),
+          content: String(raw.content || ''),
+          todos,
+          color: COLOR_THEMES[raw.color] ? raw.color : 'yellow',
+          pinned: Boolean(raw.pinned),
+          updatedAt: Number(raw.updatedAt) || Date.now()
+        };
+      }
+
+      // 讀取與寫入 localStorage
+      function loadItems() {
+        try {
+          const rawV2 = localStorage.getItem(STORAGE_NOTES_KEY);
+          if (rawV2) {
+            const parsed = JSON.parse(rawV2);
+            if (Array.isArray(parsed)) {
+              items = parsed.map(normalizeItem);
+              return;
+            }
+          }
+          // 若有舊版資料則自動無痛轉移
+          const rawV1 = localStorage.getItem(STORAGE_LEGACY_KEY);
+          if (rawV1) {
+            const parsedV1 = JSON.parse(rawV1);
+            if (Array.isArray(parsedV1)) {
+              items = parsedV1.map(normalizeItem);
+              saveItems();
+              return;
+            }
+          }
+        } catch (e) {
+          console.error('讀取資料失敗:', e);
+        }
+
+        // 初次開啟提供範例項目
+        items = [
+          {
+            id: 'welcome-list-1',
+            type: 'list',
+            title: '今日待辦清單 ☑️',
+            date: getTodayString(),
+            content: '',
+            todos: [
+              { id: 't-1', text: '直接點擊左側方框即可完成並劃掉事項', done: true },
+              { id: 't-2', text: '上方可切換「小、中、大」調整整個頁面字體大小', done: false },
+              { id: 't-3', text: '點選「✎ 分類名」可為顏色設定專屬分類', done: false }
+            ],
+            color: 'blue',
+            pinned: true,
+            updatedAt: Date.now()
+          },
+          {
+            id: 'welcome-note-1',
+            type: 'note',
+            title: '隨手便簽 📝',
+            date: getTodayString(),
+            content: '點擊右下角「＋ 便簽」或「＋ 待辦清單」，可隨時切換記錄自由文字筆記或可勾選劃掉的任務清單！',
+            todos: [],
+            color: 'yellow',
+            pinned: false,
+            updatedAt: Date.now() - 1000
+          }
+        ];
+        saveItems();
+      }
+
+      function saveItems() {
+        try {
+          localStorage.setItem(STORAGE_NOTES_KEY, JSON.stringify(items));
+        } catch (e) {
+          showToast('儲存失敗：瀏覽器空間不足');
+        }
+      }
+
+      // 篩選與排序
+      function getFilteredItems() {
+        const kw = searchQuery.trim().toLowerCase();
+
+        return items
+          .filter((item) => {
+            if (filterType === 'note' && item.type !== 'note') return false;
+            if (filterType === 'list' && item.type !== 'list') return false;
+            if (filterType === 'list_done' && !isListCompleted(item)) return false;
+            if (filterType === 'list_undone' && (item.type !== 'list' || isListCompleted(item))) return false;
+            if (filterColor !== 'all' && item.color !== filterColor) return false;
+            if (!kw) return true;
+
+            const titleMatch = (item.title || '').toLowerCase().includes(kw);
+            const dateMatch = (item.date || '').includes(kw);
+            const contentMatch = (item.content || '').toLowerCase().includes(kw);
+            const colorLabel = (colorNames[item.color] || '').toLowerCase();
+            const colorMatch = colorLabel.includes(kw);
+            const todoMatch = Array.isArray(item.todos) && item.todos.some((t) => t.text.toLowerCase().includes(kw));
+            return titleMatch || dateMatch || contentMatch || colorMatch || todoMatch;
+          })
+          .sort((a, b) => {
+            if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+              return a.pinned ? -1 : 1;
+            }
+            if (sortOrder === 'dateAsc') {
+              return (a.date || '').localeCompare(b.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0);
+            }
+            if (sortOrder === 'updatedDesc') {
+              return (b.updatedAt || 0) - (a.updatedAt || 0);
+            }
+            return (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0);
+          });
+      }
+
+      // 渲染主畫面卡片列表
+      function renderItems() {
+        const filtered = getFilteredItems();
+        const noteCount = items.filter((i) => i.type === 'note').length;
+        const listCount = items.filter((i) => i.type === 'list').length;
+        const doneListCount = items.filter(isListCompleted).length;
+        el.noteStatsText.textContent = `${noteCount} 則便簽 · ${listCount} 份清單（${doneListCount} 份全完成）`;
+
+        if (filtered.length === 0) {
+          el.notesGrid.innerHTML = '';
+          el.emptyState.classList.remove('hidden');
+          if (items.length > 0) {
+            el.emptyTitle.textContent = '找不到符合條件的項目';
+            el.emptyDesc.textContent = '試試看清除搜尋關鍵字或切換類型與顏色篩選';
+          } else {
+            el.emptyTitle.textContent = '還沒有任何便簽或清單';
+            el.emptyDesc.textContent = '點擊右下角「＋ 便簽」或「＋ 待辦清單」開始記錄！';
+          }
+          return;
+        }
+
+        el.emptyState.classList.add('hidden');
+        el.notesGrid.innerHTML = '';
+
+        filtered.forEach((item) => {
+          const theme = COLOR_THEMES[item.color] || COLOR_THEMES.yellow;
+          const isList = item.type === 'list';
+
+          const card = document.createElement('article');
+          card.className = `group relative rounded-2xl border p-4 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between ${theme.card}`;
+
+          // 1. 頂部列：日期 + 自訂顏色標籤 + 完成進度 + 釘選與刪除
+          const topBar = document.createElement('div');
+          topBar.className = 'flex items-center justify-between gap-1.5 mb-2.5';
+
+          const leftBadges = document.createElement('div');
+          leftBadges.className = 'flex items-center gap-1.5 flex-wrap min-w-0';
+
+          const dateSpan = document.createElement('span');
+          dateSpan.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold ${theme.badge}`;
+          dateSpan.textContent = formatDisplayDate(item.date);
+          leftBadges.appendChild(dateSpan);
+
+          // 若使用者已自訂該顏色的名稱（不同於預設單字「黃/藍/綠/粉/白」），在卡片上顯示分類徽章
+          const currentColorName = colorNames[item.color];
+          if (currentColorName && currentColorName !== DEFAULT_COLOR_NAMES[item.color]) {
+            const catBadge = document.createElement('span');
+            catBadge.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-extrabold ${theme.badge}`;
+            catBadge.textContent = `#${currentColorName}`;
+            leftBadges.appendChild(catBadge);
+          }
+
+          if (isList) {
+            const doneCount = item.todos.filter((t) => t.done).length;
+            const totalCount = item.todos.length;
+            const countBadge = document.createElement('span');
+            countBadge.className = `inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-extrabold ${theme.badge}`;
+            countBadge.textContent = totalCount > 0 && doneCount === totalCount ? `✓ 全數完成 (${totalCount})` : `${doneCount}/${totalCount} 完成`;
+            leftBadges.appendChild(countBadge);
+          }
+
+          const actionGroup = document.createElement('div');
+          actionGroup.className = 'flex items-center gap-0.5 shrink-0';
+
+          const pinBtn = document.createElement('button');
+          pinBtn.type = 'button';
+          pinBtn.className = `w-8 h-8 rounded-lg flex items-center justify-center text-sm transition active:scale-90 ${
+            item.pinned
+              ? 'bg-black/10 dark:bg-white/15 opacity-100'
+              : 'opacity-45 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10'
+          }`;
+          pinBtn.title = item.pinned ? '取消置頂' : '釘選置頂';
+          pinBtn.textContent = '📌';
+          pinBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            togglePinItem(item.id);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'w-8 h-8 rounded-lg flex items-center justify-center opacity-45 hover:opacity-100 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 transition active:scale-90';
+          delBtn.title = '刪除';
+          delBtn.innerHTML = `
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            </svg>
+          `;
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            requestDeleteItem(item.id);
+          });
+
+          actionGroup.appendChild(pinBtn);
+          actionGroup.appendChild(delBtn);
+          topBar.appendChild(leftBadges);
+          topBar.appendChild(actionGroup);
+
+          // 2. 主體內容區
+          const bodyDiv = document.createElement('div');
+
+          const titleEl = document.createElement('h3');
+          titleEl.className = 'text-base font-extrabold leading-snug mb-2 break-words';
+          titleEl.textContent = item.title || (isList ? '（未命名清單）' : '（無標題便簽）');
+          bodyDiv.appendChild(titleEl);
+
+          if (isList) {
+            const totalCount = item.todos.length;
+            const doneCount = item.todos.filter((t) => t.done).length;
+            const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
+            const progressWrap = document.createElement('div');
+            progressWrap.className = 'w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden mb-3';
+            const progressBar = document.createElement('div');
+            progressBar.className = `h-full rounded-full transition-all duration-300 ${theme.barFill}`;
+            progressBar.style.width = `${pct}%`;
+            progressWrap.appendChild(progressBar);
+            bodyDiv.appendChild(progressWrap);
+
+            if (totalCount === 0) {
+              const emptyListMsg = document.createElement('p');
+              emptyListMsg.className = 'text-xs opacity-60 italic';
+              emptyListMsg.textContent = '尚無待辦事項，點擊卡片新增項目...';
+              bodyDiv.appendChild(emptyListMsg);
+            } else {
+              const ul = document.createElement('ul');
+              ul.className = 'space-y-1.5';
+
+              item.todos.forEach((todo) => {
+                const li = document.createElement('li');
+                li.className = `flex items-start gap-2.5 py-0.5 rounded-lg select-none ${todo.done ? 'todo-done' : ''}`;
+
+                li.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  toggleCardTodoDone(item.id, todo.id);
+                });
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = todo.done;
+                checkbox.className = `mt-1 w-4 h-4 rounded cursor-pointer shrink-0 ${theme.checkAccent}`;
+                checkbox.setAttribute('aria-label', todo.text);
+
+                const spanText = document.createElement('span');
+                spanText.className = 'todo-text text-sm leading-snug break-words flex-1';
+                spanText.textContent = todo.text;
+
+                li.appendChild(checkbox);
+                li.appendChild(spanText);
+                ul.appendChild(li);
+              });
+
+              bodyDiv.appendChild(ul);
+            }
+
+            // 卡片底部快速新增一行待辦輸入框
+            const quickAddWrap = document.createElement('div');
+            quickAddWrap.className = 'mt-3 pt-2.5 border-t border-black/10 dark:border-white/10 flex items-center gap-1.5';
+            quickAddWrap.addEventListener('click', (e) => e.stopPropagation());
+
+            const quickInput = document.createElement('input');
+            quickInput.type = 'text';
+            quickInput.placeholder = '＋ 快速新增待辦...';
+            quickInput.className = 'flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white/60 dark:bg-black/25 border border-black/10 dark:border-white/10 text-xs font-medium placeholder:opacity-60 focus:outline-none focus:ring-1 focus:ring-current';
+
+            const quickAddBtn = document.createElement('button');
+            quickAddBtn.type = 'button';
+            quickAddBtn.className = `h-8 px-2.5 rounded-lg text-xs font-extrabold shrink-0 active:scale-95 transition ${theme.badge}`;
+            quickAddBtn.textContent = '新增';
+
+            const submitQuickTodo = () => {
+              const val = quickInput.value.trim();
+              if (!val) return;
+              addTodoDirectlyToCard(item.id, val);
+            };
+
+            quickInput.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                submitQuickTodo();
+              }
+            });
+            quickAddBtn.addEventListener('click', submitQuickTodo);
+
+            quickAddWrap.appendChild(quickInput);
+            quickAddWrap.appendChild(quickAddBtn);
+            bodyDiv.appendChild(quickAddWrap);
+          } else {
+            const contentEl = document.createElement('p');
+            contentEl.className = 'text-sm opacity-85 whitespace-pre-line break-words line-clamp-5 leading-relaxed';
+            contentEl.textContent = item.content || '（無內容）';
+            bodyDiv.appendChild(contentEl);
+          }
+
+          card.appendChild(topBar);
+          card.appendChild(bodyDiv);
+
+          card.addEventListener('click', () => {
+            openEditorModal(item);
+          });
+
+          el.notesGrid.appendChild(card);
+        });
+      }
+
+      // 在主畫面上直接勾選/取消勾選清單項目
+      function toggleCardTodoDone(itemId, todoId) {
+        const item = items.find((i) => i.id === itemId);
+        if (!item || !Array.isArray(item.todos)) return;
+        const todo = item.todos.find((t) => t.id === todoId);
+        if (!todo) return;
+
+        todo.done = !todo.done;
+        item.updatedAt = Date.now();
+        saveItems();
+        renderItems();
+      }
+
+      // 在主畫面清單卡片底部快速新增項目
+      function addTodoDirectlyToCard(itemId, text) {
+        const item = items.find((i) => i.id === itemId);
+        if (!item) return;
+        if (!Array.isArray(item.todos)) item.todos = [];
+
+        item.todos.push({
+          id: generateId('todo'),
+          text,
+          done: false
+        });
+        item.updatedAt = Date.now();
+        saveItems();
+        renderItems();
+        showToast('已加入待辦事項');
+      }
+
+      // 切換釘選置頂
+      function togglePinItem(id) {
+        const item = items.find((i) => i.id === id);
+        if (!item) return;
+        item.pinned = !item.pinned;
+        saveItems();
+        renderItems();
+        showToast(item.pinned ? '已釘選置頂' : '已取消置頂');
+      }
+
+      // 切換編輯器內的模式（「便簽」或「待辦清單」）
+      function setEditorMode(mode) {
+        currentModalType = mode === 'list' ? 'list' : 'note';
+        const isList = currentModalType === 'list';
+
+        el.modeBtnNote.className = !isList
+          ? 'h-10 rounded-lg text-sm font-extrabold flex items-center justify-center gap-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs transition'
+          : 'h-10 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 transition';
+
+        el.modeBtnList.className = isList
+          ? 'h-10 rounded-lg text-sm font-extrabold flex items-center justify-center gap-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs transition'
+          : 'h-10 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 transition';
+
+        el.noteContentSection.classList.toggle('hidden', isList);
+        el.checklistSection.classList.toggle('hidden', !isList);
+
+        if (isList) {
+          renderModalTodoList();
+        }
+      }
+
+      // 渲染編輯視窗內的清單項目
+      function renderModalTodoList() {
+        const doneCount = currentModalTodos.filter((t) => t.done).length;
+        el.modalTodoProgress.textContent = `${doneCount} / ${currentModalTodos.length} 完成`;
+        el.modalTodoList.innerHTML = '';
+
+        if (currentModalTodos.length === 0) {
+          el.modalTodoList.innerHTML = '<div class="text-xs text-slate-400 text-center py-4 bg-white/50 dark:bg-slate-950/30 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">尚未加入任何事項，請在上方輸入要做什麼！</div>';
+          return;
+        }
+
+        currentModalTodos.forEach((todo, index) => {
+          const row = document.createElement('div');
+          row.className = `flex items-center gap-2.5 p-2.5 rounded-xl bg-white/85 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 ${todo.done ? 'todo-done' : ''}`;
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = todo.done;
+          cb.className = 'w-4 h-4 rounded accent-amber-500 cursor-pointer shrink-0';
+          cb.addEventListener('change', () => {
+            currentModalTodos[index].done = cb.checked;
+            renderModalTodoList();
+          });
+
+          const textInput = document.createElement('input');
+          textInput.type = 'text';
+          textInput.value = todo.text;
+          textInput.className = 'todo-text flex-1 min-w-0 bg-transparent text-sm font-medium focus:outline-none';
+          textInput.addEventListener('input', (e) => {
+            currentModalTodos[index].text = e.target.value;
+          });
+
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center text-xs shrink-0 transition';
+          removeBtn.title = '移除此項';
+          removeBtn.textContent = '✕';
+          removeBtn.addEventListener('click', () => {
+            currentModalTodos.splice(index, 1);
+            renderModalTodoList();
+          });
+
+          row.appendChild(cb);
+          row.appendChild(textInput);
+          row.appendChild(removeBtn);
+          el.modalTodoList.appendChild(row);
+        });
+      }
+
+      // 編輯器內新增一筆待辦項目
+      function addModalTodoItem() {
+        const text = el.newTodoInput.value.trim();
+        if (!text) {
+          el.newTodoInput.focus();
+          return;
+        }
+        currentModalTodos.push({
+          id: generateId('todo'),
+          text,
+          done: false
+        });
+        el.newTodoInput.value = '';
+        renderModalTodoList();
+        el.newTodoInput.focus();
+      }
+
+      // 更新編輯器色票、名稱徽章與背景
+      function setModalColor(colorKey) {
+        currentModalColor = COLOR_THEMES[colorKey] ? colorKey : 'yellow';
+        el.selectedColorNameBadge.textContent = colorNames[currentModalColor] || DEFAULT_COLOR_NAMES[currentModalColor];
+
+        document.querySelectorAll('.color-swatch').forEach((btn) => {
+          const isSelected = btn.getAttribute('data-color') === currentModalColor;
+          btn.textContent = isSelected ? '✓' : '';
+          btn.classList.toggle('ring-2', isSelected);
+          btn.classList.toggle('ring-offset-2', isSelected);
+          btn.classList.toggle('ring-slate-800', isSelected);
+          btn.classList.toggle('dark:ring-white', isSelected);
+        });
+
+        Object.values(COLOR_THEMES).forEach((t) => {
+          t.panel.split(' ').forEach((cls) => el.editorPanel.classList.remove(cls));
+        });
+        COLOR_THEMES[currentModalColor].panel.split(' ').forEach((cls) => el.editorPanel.classList.add(cls));
+      }
+
+      // 開啟自訂顏色名稱彈窗
+      function openColorNamesModal() {
+        COLOR_KEYS.forEach((key) => {
+          const input = el.colorNamesForm.querySelector(`[data-color-name-input="${key}"]`);
+          if (input) {
+            input.value = colorNames[key] || DEFAULT_COLOR_NAMES[key];
+          }
+        });
+        el.colorNamesModal.classList.remove('hidden');
+        el.colorNamesModal.classList.add('flex');
+      }
+
+      function closeColorNamesModal() {
+        el.colorNamesModal.classList.add('hidden');
+        el.colorNamesModal.classList.remove('flex');
+      }
+
+      // 更新編輯器內釘選按鈕狀態
+      function updateModalPinUI() {
+        if (currentModalPinned) {
+          el.btnModalPin.className = 'h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-amber-400 text-slate-950 transition';
+          el.modalPinText.textContent = '已釘選';
+        } else {
+          el.btnModalPin.className = 'h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 transition';
+          el.modalPinText.textContent = '釘選';
+        }
+      }
+
+      // 開啟新增或編輯視窗（可指定預設建立模式 'note' 或 'list'）
+      function openEditorModal(existingItem = null, defaultMode = 'note') {
+        el.newTodoInput.value = '';
+
+        if (existingItem) {
+          el.modalTitle.textContent = existingItem.type === 'list' ? '編輯待辦清單' : '編輯便簽';
+          el.noteIdInput.value = existingItem.id;
+          el.noteTitleInput.value = existingItem.title || '';
+          el.noteDateInput.value = existingItem.date || getTodayString();
+          el.noteContentInput.value = existingItem.content || '';
+          currentModalTodos = Array.isArray(existingItem.todos)
+            ? existingItem.todos.map((t) => ({ ...t }))
+            : [];
+          currentModalPinned = Boolean(existingItem.pinned);
+          setModalColor(existingItem.color || 'yellow');
+          setEditorMode(existingItem.type || 'note');
+          el.btnModalDelete.classList.remove('hidden');
+        } else {
+          el.modalTitle.textContent = defaultMode === 'list' ? '新增待辦清單' : '新增便簽';
+          el.noteIdInput.value = '';
+          el.noteTitleInput.value = '';
+          el.noteDateInput.value = getTodayString();
+          el.noteContentInput.value = '';
+          currentModalTodos = [];
+          currentModalPinned = false;
+          setModalColor(filterColor !== 'all' ? filterColor : (defaultMode === 'list' ? 'blue' : 'yellow'));
+          setEditorMode(defaultMode);
+          el.btnModalDelete.classList.add('hidden');
+        }
+
+        updateModalPinUI();
+        el.charCountText.textContent = `${el.noteContentInput.value.length} 字`;
+        el.editorModal.classList.remove('hidden');
+        el.editorModal.classList.add('flex');
+
+        if (!existingItem) {
+          setTimeout(() => el.noteTitleInput.focus(), 80);
+        }
+      }
+
+      function closeEditorModal() {
+        el.editorModal.classList.add('hidden');
+        el.editorModal.classList.remove('flex');
+      }
+
+      // 儲存表單資料
+      function handleFormSubmit(e) {
+        e.preventDefault();
+        const id = el.noteIdInput.value.trim();
+        const title = el.noteTitleInput.value.trim();
+        const date = el.noteDateInput.value || getTodayString();
+        const content = el.noteContentInput.value.trim();
+
+        const pendingTodoText = el.newTodoInput.value.trim();
+        if (currentModalType === 'list' && pendingTodoText) {
+          currentModalTodos.push({
+            id: generateId('todo'),
+            text: pendingTodoText,
+            done: false
+          });
+          el.newTodoInput.value = '';
+        }
+
+        const cleanedTodos = currentModalTodos
+          .map((t) => ({ ...t, text: String(t.text || '').trim() }))
+          .filter((t) => t.text.length > 0);
+
+        if (currentModalType === 'note' && !title && !content) {
+          showToast('請至少輸入標題或便簽內容');
+          el.noteTitleInput.focus();
+          return;
+        }
+
+        if (currentModalType === 'list' && !title && cleanedTodos.length === 0) {
+          showToast('請輸入清單標題或至少一項待辦事項');
+          el.newTodoInput.focus();
+          return;
+        }
+
+        if (id) {
+          const idx = items.findIndex((i) => i.id === id);
+          if (idx !== -1) {
+            items[idx] = {
+              ...items[idx],
+              type: currentModalType,
+              title,
+              date,
+              content: currentModalType === 'note' ? content : '',
+              todos: currentModalType === 'list' ? cleanedTodos : [],
+              color: currentModalColor,
+              pinned: currentModalPinned,
+              updatedAt: Date.now()
+            };
+          }
+          showToast('已儲存變更');
+        } else {
+          const newItem = {
+            id: generateId(currentModalType),
+            type: currentModalType,
+            title,
+            date,
+            content: currentModalType === 'note' ? content : '',
+            todos: currentModalType === 'list' ? cleanedTodos : [],
+            color: currentModalColor,
+            pinned: currentModalPinned,
+            updatedAt: Date.now()
+          };
+          items.unshift(newItem);
+          showToast(currentModalType === 'list' ? '已建立待辦清單' : '已新增便簽');
+        }
+
+        saveItems();
+        renderItems();
+        closeEditorModal();
+      }
+
+      // 刪除流程
+      function requestDeleteItem(id) {
+        const target = items.find((i) => i.id === id);
+        if (!target) return;
+        pendingDeleteId = id;
+        el.confirmNoteTitle.textContent = `「${target.title || (target.type === 'list' ? '未命名清單' : '無標題便簽')}」刪除後將無法復原。`;
+        el.confirmModal.classList.remove('hidden');
+        el.confirmModal.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        pendingDeleteId = null;
+        el.confirmModal.classList.add('hidden');
+        el.confirmModal.classList.remove('flex');
+      }
+
+      function executeDeleteItem() {
+        if (!pendingDeleteId) return;
+        items = items.filter((i) => i.id !== pendingDeleteId);
+        saveItems();
+        renderItems();
+        closeConfirmModal();
+        closeEditorModal();
+        showToast('已刪除項目');
+      }
+
+      // 匯出 JSON 備份（包含自訂顏色名稱）
+      function exportItemsToJson() {
+        const payload = {
+          app: 'Pocket Notes',
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          colorNames,
+          items
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `PocketNotes_備份_${getTodayString()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('已下載 JSON 備份檔');
+      }
+
+      // 匯入 JSON 還原（同步還原自訂顏色名稱）
+      function handleImportJson(e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          try {
+            const parsed = JSON.parse(event.target.result);
+            const rawList = Array.isArray(parsed)
+              ? parsed
+              : Array.isArray(parsed.items)
+              ? parsed.items
+              : parsed.notes;
+
+            if (!Array.isArray(rawList)) {
+              throw new Error('格式不符');
+            }
+
+            if (parsed && typeof parsed.colorNames === 'object' && parsed.colorNames !== null) {
+              COLOR_KEYS.forEach((key) => {
+                const val = typeof parsed.colorNames[key] === 'string' ? parsed.colorNames[key].trim() : '';
+                if (val) colorNames[key] = val;
+              });
+              saveColorNames();
+              renderColorFilterBar();
+            }
+
+            const existingMap = new Map(items.map((i) => [i.id, i]));
+            let addedCount = 0;
+
+            rawList.forEach((raw) => {
+              if (!raw || typeof raw !== 'object') return;
+              const normalized = normalizeItem(raw);
+              if (!existingMap.has(normalized.id)) {
+                addedCount++;
+              }
+              existingMap.set(normalized.id, normalized);
+            });
+
+            items = Array.from(existingMap.values());
+            saveItems();
+            renderItems();
+            el.backupModal.classList.add('hidden');
+            el.backupModal.classList.remove('flex');
+            showToast(`還原完成！匯入 ${rawList.length} 筆（新增 ${addedCount} 筆）`);
+          } catch (err) {
+            showToast('匯入失敗：請確認檔案為正確的 JSON 備份');
+          } finally {
+            el.importFileInput.value = '';
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // 深淺色模式初始化與切換
+      function applyTheme(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        el.btnThemeToggle.innerHTML = isDark
+          ? `<svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
+          : `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+      }
+
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem(STORAGE_THEME_KEY);
+        } catch (e) {}
+
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved === 'dark');
+        } else {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          applyTheme(prefersDark);
+        }
+      }
+
+      // 事件綁定
+      function bindEvents() {
+        // 字體大小切換（小 / 中 / 大）
+        el.fontSizeGroup.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-font-size]');
+          if (!btn) return;
+          applyFontSize(btn.getAttribute('data-font-size'), true);
+        });
+
+        // 搜尋與清除
+        el.searchInput.addEventListener('input', (e) => {
+          searchQuery = e.target.value;
+          el.btnClearSearch.classList.toggle('hidden', !searchQuery);
+          el.btnClearSearch.classList.toggle('flex', Boolean(searchQuery));
+          renderItems();
+        });
+
+        el.btnClearSearch.addEventListener('click', () => {
+          searchQuery = '';
+          el.searchInput.value = '';
+          el.btnClearSearch.classList.add('hidden');
+          el.btnClearSearch.classList.remove('flex');
+          renderItems();
+        });
+
+        // 排序切換
+        el.sortSelect.addEventListener('change', (e) => {
+          sortOrder = e.target.value;
+          renderItems();
+        });
+
+        // 類型與狀態分頁篩選（全部 / 便簽 / 全部清單 / 清單全完成 / 清單未完成）
+        el.typeFilterBar.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-filter-type]');
+          if (!btn) return;
+          filterType = btn.getAttribute('data-filter-type');
+
+          document.querySelectorAll('.type-chip').forEach((chip) => {
+            const active = chip === btn;
+            chip.className = active
+              ? 'type-chip h-7 px-3 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs transition'
+              : 'type-chip h-7 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
+          });
+
+          renderItems();
+        });
+
+        // 顏色篩選
+        el.colorFilterBar.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-filter-color]');
+          if (!btn) return;
+          filterColor = btn.getAttribute('data-filter-color');
+          renderColorFilterBar();
+          renderItems();
+        });
+
+        // 主畫面快捷編輯顏色分類名稱
+        el.btnQuickEditColors.addEventListener('click', openColorNamesModal);
+
+        // 底部快速新增按鈕（分別開啟「便簽」或「待辦清單」）
+        el.btnNewNote.addEventListener('click', () => openEditorModal(null, 'note'));
+        el.btnNewList.addEventListener('click', () => openEditorModal(null, 'list'));
+
+        // 編輯器內切換「便簽」與「待辦清單」模式
+        el.modeBtnNote.addEventListener('click', () => {
+          setEditorMode('note');
+          if (!el.noteIdInput.value) el.modalTitle.textContent = '新增便簽';
+        });
+        el.modeBtnList.addEventListener('click', () => {
+          setEditorMode('list');
+          if (!el.noteIdInput.value) el.modalTitle.textContent = '新增待辦清單';
+        });
+
+        // 清單項目新增（按鈕與 Enter 鍵）
+        el.btnAddTodoItem.addEventListener('click', addModalTodoItem);
+        el.newTodoInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addModalTodoItem();
+          }
+        });
+
+        // 編輯器視窗關閉與輔助操作
+        el.btnCloseEditor.addEventListener('click', closeEditorModal);
+        el.editorModal.addEventListener('click', (e) => {
+          if (e.target === el.editorModal) closeEditorModal();
+        });
+
+        el.btnModalPin.addEventListener('click', () => {
+          currentModalPinned = !currentModalPinned;
+          updateModalPinUI();
+        });
+
+        el.btnSetTodayDate.addEventListener('click', () => {
+          el.noteDateInput.value = getTodayString();
+          showToast('已設為今天日期');
+        });
+
+        document.querySelectorAll('.color-swatch').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            setModalColor(btn.getAttribute('data-color'));
+          });
+        });
+
+        // 自訂顏色名稱視窗事件
+        el.btnEditColorNames.addEventListener('click', openColorNamesModal);
+        el.btnCloseColorNames.addEventListener('click', closeColorNamesModal);
+        el.colorNamesModal.addEventListener('click', (e) => {
+          if (e.target === el.colorNamesModal) closeColorNamesModal();
+        });
+
+        el.btnResetColorNames.addEventListener('click', () => {
+          COLOR_KEYS.forEach((key) => {
+            const input = el.colorNamesForm.querySelector(`[data-color-name-input="${key}"]`);
+            if (input) input.value = DEFAULT_COLOR_NAMES[key];
+          });
+        });
+
+        el.colorNamesForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          COLOR_KEYS.forEach((key) => {
+            const input = el.colorNamesForm.querySelector(`[data-color-name-input="${key}"]`);
+            const val = input ? input.value.trim() : '';
+            colorNames[key] = val || DEFAULT_COLOR_NAMES[key];
+          });
+          saveColorNames();
+          renderColorFilterBar();
+          setModalColor(currentModalColor);
+          renderItems();
+          closeColorNamesModal();
+          showToast('已更新顏色分類名稱');
+        });
+
+        el.noteContentInput.addEventListener('input', () => {
+          el.charCountText.textContent = `${el.noteContentInput.value.length} 字`;
+        });
+
+        el.noteForm.addEventListener('submit', handleFormSubmit);
+
+        el.btnModalDelete.addEventListener('click', () => {
+          const id = el.noteIdInput.value;
+          if (id) requestDeleteItem(id);
+        });
+
+        // 刪除確認視窗
+        el.btnCancelDelete.addEventListener('click', closeConfirmModal);
+        el.btnConfirmDelete.addEventListener('click', executeDeleteItem);
+        el.confirmModal.addEventListener('click', (e) => {
+          if (e.target === el.confirmModal) closeConfirmModal();
+        });
+
+        // 備份與還原視窗
+        el.btnBackupModal.addEventListener('click', () => {
+          el.backupModal.classList.remove('hidden');
+          el.backupModal.classList.add('flex');
+        });
+        el.btnCloseBackup.addEventListener('click', () => {
+          el.backupModal.classList.add('hidden');
+          el.backupModal.classList.remove('flex');
+        });
+        el.backupModal.addEventListener('click', (e) => {
+          if (e.target === el.backupModal) {
+            el.backupModal.classList.add('hidden');
+            el.backupModal.classList.remove('flex');
+          }
+        });
+        el.btnExportJson.addEventListener('click', exportItemsToJson);
+        el.importFileInput.addEventListener('change', handleImportJson);
+
+        // 主題切換
+        el.btnThemeToggle.addEventListener('click', () => {
+          const nextIsDark = !document.documentElement.classList.contains('dark');
+          applyTheme(nextIsDark);
+          try {
+            localStorage.setItem(STORAGE_THEME_KEY, nextIsDark ? 'dark' : 'light');
+          } catch (e) {}
+        });
+      }
+
+      // 啟動應用
+      initFontSize();
+      initTheme();
+      loadColorNames();
+      loadItems();
+      renderColorFilterBar();
+      bindEvents();
+      renderItems();
+    })();
+  </script>
+</body>
+</html>
