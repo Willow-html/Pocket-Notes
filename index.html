@@ -143,35 +143,33 @@
         </div>
       </div>
 
-      <!-- 第二行：左側統計資訊 + 右側精簡與字號膠囊（單行左右對齊，不折行） -->
+	  <!-- 第二行：完整顯示統計資訊 + 右側字號大小切換器 -->
       <div class="mt-2.5 flex items-center justify-between gap-2">
         <p class="text-[12px] font-medium text-slate-500 dark:text-slate-400 truncate min-w-0" id="noteStatsText">共 0 則項目</p>
 
-        <div class="flex items-center gap-1.5 shrink-0">
-          <!-- 卡片預覽模式（精簡收合 / 全部展開） -->
-          <button type="button" id="btnCompactToggle" class="h-[30px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[12px] font-extrabold text-slate-700 dark:text-slate-200 flex items-center gap-1 shadow-2xs active:scale-95 transition whitespace-nowrap" title="切換首頁卡片高度限制（精簡預覽 / 全部展開）">
-            <span id="compactIcon">🗂️</span>
-            <span id="compactLabel">精簡</span>
-          </button>
-
-          <!-- 字號大小切換 -->
-          <div class="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs shrink-0" id="fontSizeGroup" role="group" aria-label="調整字體大小">
-            <span class="pl-1.5 pr-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 select-none whitespace-nowrap">字號</span>
-            <button type="button" data-font-size="small" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-extrabold transition" title="字體大小：小（預設）">小</button>
-            <button type="button" data-font-size="medium" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold transition" title="字體大小：中">中</button>
-            <button type="button" data-font-size="large" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold transition" title="字體大小：大">大</button>
-          </div>
+        <!-- 字號大小切換 -->
+        <div class="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs shrink-0" id="fontSizeGroup" role="group" aria-label="調整字體大小">
+          <span class="pl-1.5 pr-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 select-none whitespace-nowrap">字號</span>
+          <button type="button" data-font-size="small" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-extrabold transition" title="字體大小：小（預設）">小</button>
+          <button type="button" data-font-size="medium" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold transition" title="字體大小：中">中</button>
+          <button type="button" data-font-size="large" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold transition" title="字體大小：大">大</button>
         </div>
       </div>
 
-      <!-- 第三行：搜尋列與排序 -->
-      <div class="mt-2.5 flex items-center gap-2">
+      <!-- 第三行：左側「精簡/展開」按鈕 + 中間搜尋列 + 右側排序 -->
+      <div class="mt-2.5 flex items-center gap-1.5 sm:gap-2">
+        <!-- 卡片預覽模式（精簡收合 / 全部展開） -->
+        <button type="button" id="btnCompactToggle" class="h-[40px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[12px] font-extrabold text-slate-700 dark:text-slate-200 flex items-center gap-1 shadow-2xs active:scale-95 transition shrink-0 whitespace-nowrap" title="切換首頁卡片高度限制（精簡預覽 / 全部展開）">
+          <span id="compactIcon">🗂️</span>
+          <span id="compactLabel">精簡</span>
+        </button>
+
         <div class="relative flex-1 min-w-0">
           <svg class="w-[16px] h-[16px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/>
             <line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <input type="text" id="searchInput" placeholder="搜尋標題、便簽、清單或分類..." class="w-full h-[40px] pl-9 pr-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[13px] font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/60 focus:border-amber-400 transition">
+          <input type="text" id="searchInput" placeholder="搜尋便簽、清單或分類..." class="w-full h-[40px] pl-9 pr-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[13px] font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/60 focus:border-amber-400 transition">
           <button type="button" id="btnClearSearch" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-[22px] h-[22px] rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-200 items-center justify-center text-[11px]" aria-label="清除搜尋">✕</button>
         </div>
 
@@ -680,13 +678,13 @@
       }
 
       // 卡片精簡/展開狀態初始化與更新
-      function updateCompactUI() {
+	  function updateCompactUI() {
         if (isCompactCards) {
-          el.btnCompactToggle.className = 'h-8 px-2.5 rounded-xl bg-amber-400/20 dark:bg-amber-400/15 border border-amber-400/50 text-xs font-extrabold text-amber-900 dark:text-amber-300 flex items-center gap-1 shadow-2xs active:scale-95 transition';
+          el.btnCompactToggle.className = 'h-[40px] px-2.5 rounded-xl bg-amber-400/20 dark:bg-amber-400/15 border border-amber-400/50 text-[12px] font-extrabold text-amber-900 dark:text-amber-300 flex items-center gap-1 shadow-2xs active:scale-95 transition shrink-0 whitespace-nowrap';
           el.compactIcon.textContent = '🗂️';
           el.compactLabel.textContent = '精簡';
         } else {
-          el.btnCompactToggle.className = 'h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1 shadow-2xs active:scale-95 transition';
+          el.btnCompactToggle.className = 'h-[40px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[12px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1 shadow-2xs active:scale-95 transition shrink-0 whitespace-nowrap';
           el.compactIcon.textContent = '📖';
           el.compactLabel.textContent = '展開';
         }
@@ -1180,7 +1178,7 @@
         const noteCount = items.filter((i) => i.type === 'note').length;
         const listCount = items.filter((i) => i.type === 'list').length;
         const doneListCount = items.filter(isListCompleted).length;
-        el.noteStatsText.textContent = `${noteCount} 則便簽 · ${listCount} 份清單（${doneListCount} 份全完成）`;
+        el.noteStatsText.textContent = `${noteCount}*便簽 · ${listCount}*清單（${doneListCount}*已完成）`;
 
         if (filtered.length === 0) {
           el.notesGrid.innerHTML = '';
