@@ -240,11 +240,11 @@
     </button>
   </div>
 
-  <!-- 新增 / 編輯抽屜彈窗 (Bottom Sheet / Modal) -->
+  <!-- 新增 / 編輯抽屜彈窗（固定靜態「自動儲存」標示，打字時零閃爍干擾，僅留刪除按鈕） -->
   <div id="editorModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div id="editorPanel" class="w-full max-w-lg max-h-[90vh] min-w-0 flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden transition-colors duration-200" style="padding-bottom: max(18px, env(safe-area-inset-bottom));">
       <!-- 頂部標題列 -->
-      <div class="px-5 pt-3.5 pb-2.5 flex items-center justify-between border-b border-black/5 dark:border-white/10 shrink-0">
+      <div class="px-5 pt-3.5 pb-2.5 flex items-center justify-between gap-2 border-b border-black/5 dark:border-white/10 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <h2 id="modalTitle" class="text-base font-extrabold truncate">新增項目</h2>
           <button type="button" id="btnModalPin" class="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 shrink-0 transition" title="釘選置頂">
@@ -253,9 +253,12 @@
           </button>
         </div>
 
-        <button type="button" id="btnCloseEditor" class="w-9 h-9 rounded-xl bg-black/5 dark:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 font-bold shrink-0 active:scale-95 transition" aria-label="關閉視窗">
-          ✕
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="autoSaveStatusText" class="text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">自動儲存</span>
+          <button type="button" id="btnCloseEditor" class="w-9 h-9 rounded-xl bg-black/5 dark:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 font-bold shrink-0 active:scale-95 transition" aria-label="關閉視窗" title="完成並關閉">
+            ✕
+          </button>
+        </div>
       </div>
 
       <!-- 可捲動表單內容 -->
@@ -333,13 +336,11 @@
           </div>
         </div>
 
-        <!-- 底部操作按鈕 -->
-        <div class="flex items-center gap-2.5 pt-2">
-          <button type="button" id="btnModalDelete" class="hidden h-12 px-4 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold text-sm shrink-0 active:scale-95 transition">
-            刪除
-          </button>
-          <button type="submit" class="flex-1 min-w-0 h-12 rounded-xl bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-extrabold text-sm shadow-md active:scale-98 transition">
-            儲存
+        <!-- 底部操作列（僅保留刪除按鈕，所有變更已靜默自動儲存） -->
+        <div class="pt-2">
+          <button type="button" id="btnModalDelete" class="w-full h-12 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-extrabold text-sm flex items-center justify-center gap-1.5 active:scale-98 transition">
+            <span>🗑️</span>
+            <span id="btnModalDeleteText">刪除此便簽</span>
           </button>
         </div>
       </form>
@@ -573,11 +574,13 @@
       let isCloudSyncing = false;
       let hasPendingLocalPush = false;
 
-      // 編輯器視窗狀態
+      // 編輯器視窗狀態（即時自動儲存）
+      let currentEditingId = null;
       let currentModalType = 'note';
       let currentModalColor = 'pink';
       let currentModalPinned = false;
       let currentModalTodos = [];
+      let modalAutoSaveTimer = null;
       let pendingDeleteId = null;
 
       // DOM 元素快取
@@ -606,6 +609,7 @@
         modalTitle: document.getElementById('modalTitle'),
         btnModalPin: document.getElementById('btnModalPin'),
         modalPinText: document.getElementById('modalPinText'),
+        autoSaveStatusText: document.getElementById('autoSaveStatusText'),
         btnCloseEditor: document.getElementById('btnCloseEditor'),
         noteForm: document.getElementById('noteForm'),
         noteIdInput: document.getElementById('noteIdInput'),
@@ -623,6 +627,7 @@
         btnAddTodoItem: document.getElementById('btnAddTodoItem'),
         modalTodoList: document.getElementById('modalTodoList'),
         btnModalDelete: document.getElementById('btnModalDelete'),
+        btnModalDeleteText: document.getElementById('btnModalDeleteText'),
         // 自訂顏色名稱 Modal
         colorNamesModal: document.getElementById('colorNamesModal'),
         btnCloseColorNames: document.getElementById('btnCloseColorNames'),
@@ -820,7 +825,7 @@
         });
       }
 
-      // 正規化單筆資料結構（不含日期欄位）
+      // 正規化單筆資料結構
       function normalizeItem(raw) {
         const type = raw.type === 'list' ? 'list' : 'note';
         const todos = Array.isArray(raw.todos)
@@ -882,7 +887,7 @@
             todos: [
               { id: 't-1', text: '直接點擊左側方框即可完成並劃掉事項', done: true },
               { id: 't-2', text: '超過 4 項的清單會自動收合，點卡片就能開啟完整抽屜', done: false },
-              { id: 't-3', text: '點選「✎ 分類名」可為顏色設定專屬分類', done: false }
+              { id: 't-3', text: '所有修改即時自動儲存，無需按儲存按鈕', done: false }
             ],
             color: 'blue',
             pinned: true,
@@ -892,7 +897,7 @@
             id: 'welcome-note-1',
             type: 'note',
             title: '隨手便簽 📝',
-            content: '點擊右下角「＋ 便簽」或「＋ 待辦清單」，可隨時切換記錄自由文字筆記或可勾選劃掉的任務清單！',
+            content: '像實體便利貼一樣，打開輸入即自動存檔，點擊空白處或右上角 ✕ 即可完成！',
             todos: [],
             color: 'pink',
             pinned: false,
@@ -1235,7 +1240,7 @@
       }
 
       // 切換編輯器內的模式（「便簽」或「待辦清單」）
-      function setEditorMode(mode) {
+      function setEditorMode(mode, shouldAutoSave = false) {
         currentModalType = mode === 'list' ? 'list' : 'note';
         const isList = currentModalType === 'list';
 
@@ -1249,9 +1254,14 @@
 
         el.noteContentSection.classList.toggle('hidden', isList);
         el.checklistSection.classList.toggle('hidden', !isList);
+        el.btnModalDeleteText.textContent = isList ? '刪除此清單' : '刪除此便簽';
 
         if (isList) {
           renderModalTodoList();
+        }
+
+        if (shouldAutoSave) {
+          commitModalAutoSave();
         }
       }
 
@@ -1277,6 +1287,7 @@
           cb.addEventListener('change', () => {
             currentModalTodos[index].done = cb.checked;
             renderModalTodoList();
+            commitModalAutoSave();
           });
 
           const textInput = document.createElement('input');
@@ -1285,6 +1296,10 @@
           textInput.className = 'todo-text flex-1 min-w-0 bg-transparent text-sm font-medium focus:outline-none';
           textInput.addEventListener('input', (e) => {
             currentModalTodos[index].text = e.target.value;
+            scheduleModalAutoSave();
+          });
+          textInput.addEventListener('blur', () => {
+            commitModalAutoSave();
           });
 
           const removeBtn = document.createElement('button');
@@ -1295,6 +1310,7 @@
           removeBtn.addEventListener('click', () => {
             currentModalTodos.splice(index, 1);
             renderModalTodoList();
+            commitModalAutoSave();
           });
 
           row.appendChild(cb);
@@ -1318,11 +1334,12 @@
         });
         el.newTodoInput.value = '';
         renderModalTodoList();
+        commitModalAutoSave();
         el.newTodoInput.focus();
       }
 
       // 更新編輯器色票、名稱徽章與背景
-      function setModalColor(colorKey) {
+      function setModalColor(colorKey, shouldAutoSave = false) {
         currentModalColor = COLOR_THEMES[colorKey] ? colorKey : 'pink';
         el.selectedColorNameBadge.textContent = colorNames[currentModalColor] || DEFAULT_COLOR_NAMES[currentModalColor];
 
@@ -1339,6 +1356,10 @@
           t.panel.split(' ').forEach((cls) => el.editorPanel.classList.remove(cls));
         });
         COLOR_THEMES[currentModalColor].panel.split(' ').forEach((cls) => el.editorPanel.classList.add(cls));
+
+        if (shouldAutoSave) {
+          commitModalAutoSave();
+        }
       }
 
       // 開啟自訂顏色名稱彈窗
@@ -1369,11 +1390,107 @@
         }
       }
 
+      // ==========================================
+      // 靜默即時自動儲存引擎（做法 B：固定靜態小字，不跳動閃爍、不打字時重繪背景）
+      // ==========================================
+
+      function setAutoSaveIndicator(state) {
+        // 保持固定靜態顯示，不在輸入時跳動或變色
+        if (el.autoSaveStatusText) {
+          el.autoSaveStatusText.textContent = '自動儲存';
+          el.autoSaveStatusText.className = 'text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none';
+        }
+      }
+
+      function scheduleModalAutoSave() {
+        clearTimeout(modalAutoSaveTimer);
+        modalAutoSaveTimer = setTimeout(() => {
+          commitModalAutoSave();
+        }, 300);
+      }
+
+      function commitModalAutoSave({ flushPendingTodo = false } = {}) {
+        clearTimeout(modalAutoSaveTimer);
+        if (el.editorModal.classList.contains('hidden')) return;
+
+        // 若關閉視窗時待辦輸入框還有未按＋的文字，一併收錄進清單
+        if (flushPendingTodo && currentModalType === 'list') {
+          const pendingTodoText = el.newTodoInput.value.trim();
+          if (pendingTodoText) {
+            currentModalTodos.push({
+              id: generateId('todo'),
+              text: pendingTodoText,
+              done: false
+            });
+            el.newTodoInput.value = '';
+          }
+        }
+
+        const title = el.noteTitleInput.value.trim();
+        const content = el.noteContentInput.value.trim();
+        const cleanedTodos = currentModalTodos
+          .map((t) => ({ ...t, text: String(t.text || '').trim() }))
+          .filter((t) => t.text.length > 0);
+
+        const isEmpty = !title && (currentModalType === 'note' ? !content : cleanedTodos.length === 0);
+
+        // 若為全新項目且尚未輸入任何實質內容，暫不建立空白卡片
+        if (!currentEditingId && isEmpty) {
+          return;
+        }
+
+        const nextData = {
+          type: currentModalType,
+          title,
+          content: currentModalType === 'note' ? content : '',
+          todos: currentModalType === 'list' ? cleanedTodos : [],
+          color: currentModalColor,
+          pinned: currentModalPinned,
+          updatedAt: Date.now()
+        };
+
+        if (currentEditingId) {
+          const idx = items.findIndex((i) => i.id === currentEditingId);
+          if (idx !== -1) {
+            const prev = items[idx];
+            const hasChanged =
+              prev.type !== nextData.type ||
+              prev.title !== nextData.title ||
+              prev.content !== nextData.content ||
+              prev.color !== nextData.color ||
+              Boolean(prev.pinned) !== nextData.pinned ||
+              JSON.stringify(prev.todos) !== JSON.stringify(nextData.todos);
+
+            if (!hasChanged) {
+              return;
+            }
+
+            items[idx] = {
+              ...prev,
+              ...nextData
+            };
+          }
+        } else {
+          const newId = generateId(currentModalType);
+          currentEditingId = newId;
+          el.noteIdInput.value = newId;
+          el.modalTitle.textContent = currentModalType === 'list' ? '待辦清單內容' : '便簽內容';
+          items.unshift({
+            id: newId,
+            ...nextData
+          });
+        }
+
+        saveItems(true);
+      }
+
       // 開啟新增或編輯抽屜視窗
       function openEditorModal(existingItem = null, defaultMode = 'note') {
+        clearTimeout(modalAutoSaveTimer);
         el.newTodoInput.value = '';
 
         if (existingItem) {
+          currentEditingId = existingItem.id;
           el.modalTitle.textContent = existingItem.type === 'list' ? '待辦清單內容' : '便簽內容';
           el.noteIdInput.value = existingItem.id;
           el.noteTitleInput.value = existingItem.title || '';
@@ -1382,19 +1499,20 @@
             ? existingItem.todos.map((t) => ({ ...t }))
             : [];
           currentModalPinned = Boolean(existingItem.pinned);
-          setModalColor(existingItem.color || 'pink');
-          setEditorMode(existingItem.type || 'note');
-          el.btnModalDelete.classList.remove('hidden');
+          setModalColor(existingItem.color || 'pink', false);
+          setEditorMode(existingItem.type || 'note', false);
+          setAutoSaveIndicator('saved');
         } else {
+          currentEditingId = null;
           el.modalTitle.textContent = defaultMode === 'list' ? '新增待辦清單' : '新增便簽';
           el.noteIdInput.value = '';
           el.noteTitleInput.value = '';
           el.noteContentInput.value = '';
           currentModalTodos = [];
           currentModalPinned = false;
-          setModalColor(filterColor !== 'all' ? filterColor : (defaultMode === 'list' ? 'blue' : 'pink'));
-          setEditorMode(defaultMode);
-          el.btnModalDelete.classList.add('hidden');
+          setModalColor(filterColor !== 'all' ? filterColor : (defaultMode === 'list' ? 'blue' : 'pink'), false);
+          setEditorMode(defaultMode, false);
+          setAutoSaveIndicator('idle');
         }
 
         updateModalPinUI();
@@ -1403,87 +1521,42 @@
         el.editorModal.classList.add('flex');
 
         if (!existingItem) {
-          setTimeout(() => el.noteTitleInput.focus(), 80);
+          setTimeout(() => {
+            if (defaultMode === 'list') {
+              el.noteTitleInput.focus();
+            } else {
+              el.noteContentInput.focus();
+            }
+          }, 80);
         }
       }
 
       function closeEditorModal() {
+        commitModalAutoSave({ flushPendingTodo: true });
+        renderItems(); // 關閉編輯視窗時才一次更新首頁卡片，打字期間背景完全靜止
         el.editorModal.classList.add('hidden');
         el.editorModal.classList.remove('flex');
-      }
-
-      // 儲存表單資料
-      function handleFormSubmit(e) {
-        e.preventDefault();
-        const id = el.noteIdInput.value.trim();
-        const title = el.noteTitleInput.value.trim();
-        const content = el.noteContentInput.value.trim();
-
-        const pendingTodoText = el.newTodoInput.value.trim();
-        if (currentModalType === 'list' && pendingTodoText) {
-          currentModalTodos.push({
-            id: generateId('todo'),
-            text: pendingTodoText,
-            done: false
-          });
-          el.newTodoInput.value = '';
-        }
-
-        const cleanedTodos = currentModalTodos
-          .map((t) => ({ ...t, text: String(t.text || '').trim() }))
-          .filter((t) => t.text.length > 0);
-
-        if (currentModalType === 'note' && !title && !content) {
-          showToast('請至少輸入標題或便簽內容');
-          el.noteTitleInput.focus();
-          return;
-        }
-
-        if (currentModalType === 'list' && !title && cleanedTodos.length === 0) {
-          showToast('請輸入清單標題或至少一項待辦事項');
-          el.newTodoInput.focus();
-          return;
-        }
-
-        if (id) {
-          const idx = items.findIndex((i) => i.id === id);
-          if (idx !== -1) {
-            items[idx] = {
-              ...items[idx],
-              type: currentModalType,
-              title,
-              content: currentModalType === 'note' ? content : '',
-              todos: currentModalType === 'list' ? cleanedTodos : [],
-              color: currentModalColor,
-              pinned: currentModalPinned,
-              updatedAt: Date.now()
-            };
-          }
-          showToast('已儲存變更');
-        } else {
-          const newItem = {
-            id: generateId(currentModalType),
-            type: currentModalType,
-            title,
-            content: currentModalType === 'note' ? content : '',
-            todos: currentModalType === 'list' ? cleanedTodos : [],
-            color: currentModalColor,
-            pinned: currentModalPinned,
-            updatedAt: Date.now()
-          };
-          items.unshift(newItem);
-          showToast(currentModalType === 'list' ? '已建立待辦清單' : '已新增便簽');
-        }
-
-        saveItems();
-        renderItems();
-        closeEditorModal();
+        currentEditingId = null;
       }
 
       // 刪除流程
       function requestDeleteItem(id) {
+        // 若正在編輯尚未建檔的全新空白卡片，直接關閉抽屜即可
+        if (!id) {
+          el.editorModal.classList.add('hidden');
+          el.editorModal.classList.remove('flex');
+          currentEditingId = null;
+          return;
+        }
+
         const target = items.find((i) => i.id === id);
-        if (!target) return;
+        if (!target) {
+          el.editorModal.classList.add('hidden');
+          el.editorModal.classList.remove('flex');
+          currentEditingId = null;
+          return;
+        }
+
         pendingDeleteId = id;
         el.confirmNoteTitle.textContent = `「${target.title || (target.type === 'list' ? '未命名清單' : '無標題便簽')}」刪除後將無法復原。`;
         el.confirmModal.classList.remove('hidden');
@@ -1498,6 +1571,7 @@
 
       function executeDeleteItem() {
         if (!pendingDeleteId) return;
+        clearTimeout(modalAutoSaveTimer);
         if (!deletedIds.includes(pendingDeleteId)) {
           deletedIds.push(pendingDeleteId);
         }
@@ -1505,7 +1579,9 @@
         saveItems();
         renderItems();
         closeConfirmModal();
-        closeEditorModal();
+        el.editorModal.classList.add('hidden');
+        el.editorModal.classList.remove('flex');
+        currentEditingId = null;
         showToast('已刪除項目');
       }
 
@@ -1988,12 +2064,12 @@
         el.btnNewList.addEventListener('click', () => openEditorModal(null, 'list'));
 
         el.modeBtnNote.addEventListener('click', () => {
-          setEditorMode('note');
-          if (!el.noteIdInput.value) el.modalTitle.textContent = '新增便簽';
+          setEditorMode('note', true);
+          if (!currentEditingId) el.modalTitle.textContent = '新增便簽';
         });
         el.modeBtnList.addEventListener('click', () => {
-          setEditorMode('list');
-          if (!el.noteIdInput.value) el.modalTitle.textContent = '新增待辦清單';
+          setEditorMode('list', true);
+          if (!currentEditingId) el.modalTitle.textContent = '新增待辦清單';
         });
 
         el.btnAddTodoItem.addEventListener('click', addModalTodoItem);
@@ -2012,11 +2088,12 @@
         el.btnModalPin.addEventListener('click', () => {
           currentModalPinned = !currentModalPinned;
           updateModalPinUI();
+          commitModalAutoSave();
         });
 
         document.querySelectorAll('.color-swatch').forEach((btn) => {
           btn.addEventListener('click', () => {
-            setModalColor(btn.getAttribute('data-color'));
+            setModalColor(btn.getAttribute('data-color'), true);
           });
         });
 
@@ -2042,21 +2119,35 @@
           });
           saveColorNames(true);
           renderColorFilterBar();
-          setModalColor(currentModalColor);
+          setModalColor(currentModalColor, false);
           renderItems();
           closeColorNamesModal();
           showToast('已更新顏色分類名稱');
         });
 
-        el.noteContentInput.addEventListener('input', () => {
-          el.charCountText.textContent = `${el.noteContentInput.value.length} 字`;
+        // 標題與內容即時自動儲存
+        el.noteTitleInput.addEventListener('input', () => {
+          scheduleModalAutoSave();
+        });
+        el.noteTitleInput.addEventListener('blur', () => {
+          commitModalAutoSave();
         });
 
-        el.noteForm.addEventListener('submit', handleFormSubmit);
+        el.noteContentInput.addEventListener('input', () => {
+          el.charCountText.textContent = `${el.noteContentInput.value.length} 字`;
+          scheduleModalAutoSave();
+        });
+        el.noteContentInput.addEventListener('blur', () => {
+          commitModalAutoSave();
+        });
+
+        el.noteForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          commitModalAutoSave({ flushPendingTodo: true });
+        });
 
         el.btnModalDelete.addEventListener('click', () => {
-          const id = el.noteIdInput.value;
-          if (id) requestDeleteItem(id);
+          requestDeleteItem(currentEditingId);
         });
 
         el.btnCancelDelete.addEventListener('click', closeConfirmModal);
@@ -2095,10 +2186,17 @@
           } catch (e) {}
         });
 
+        // 切換分頁或關閉視窗前確保最後變更已寫入
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && isAutoSyncEnabled) {
+          if (document.visibilityState === 'hidden') {
+            commitModalAutoSave({ flushPendingTodo: false });
+          } else if (document.visibilityState === 'visible' && isAutoSyncEnabled) {
             pullFromGoogleSheets({ silent: true });
           }
+        });
+
+        window.addEventListener('beforeunload', () => {
+          commitModalAutoSave({ flushPendingTodo: false });
         });
       }
 
