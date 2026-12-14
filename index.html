@@ -99,15 +99,16 @@
           </div>
         </div>
 
-        <!-- 右側工具按鈕（備份還原、深淺色切換） -->
+        <!-- 右側工具按鈕（備份同步與狀態燈、深淺色切換） -->
         <div class="flex items-center gap-2 shrink-0">
-          <button type="button" id="btnBackupModal" class="h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition" title="備份與還原">
+          <button type="button" id="btnBackupModal" class="h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition" title="備份與雲端同步">
+            <span id="headerSyncDot" class="hidden w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="已開啟自動同步"></span>
             <svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            <span>備份</span>
+            <span id="headerBackupLabel">備份</span>
           </button>
 
           <button type="button" id="btnThemeToggle" class="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-sm active:scale-95 transition shrink-0" aria-label="切換深淺色模式" title="切換深淺色模式">
@@ -387,26 +388,44 @@
     </div>
   </div>
 
-  <!-- 備份與還原彈窗（含 Google Apps Script 雲端同步） -->
+  <!-- 備份與還原彈窗（含 Google Apps Script 手動 / 自動雲端同步） -->
   <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
     <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-extrabold">備份與還原資料</h3>
+        <h3 class="text-base font-extrabold">備份與雲端同步</h3>
         <button type="button" id="btnCloseBackup" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-sm font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-4">
-        資料預設儲存在此瀏覽器中；填入 Apps Script 網址即可同步至 Google 試算表，或匯出/匯入 <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono">.json</code> 備份檔。
+        填入 Apps Script 網址後，可手動上傳/下載，或開啟「自動同步」在每次編輯後即時同步至 Google 試算表。
       </p>
 
       <div class="space-y-3">
         <!-- Google 試算表雲端同步區塊 -->
-        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">☁️ Google 試算表同步</span>
             <span id="lastCloudSyncText" class="text-[11px] text-slate-400 truncate">尚未同步</span>
           </div>
+
           <input type="url" id="gasUrlInput" placeholder="貼上 Apps Script 網址 (/exec)" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-400">
-          <div class="grid grid-cols-2 gap-2">
+
+          <!-- 綠色自動同步開關列 -->
+          <div class="flex items-center justify-between pt-1 pb-0.5 px-0.5">
+            <div>
+              <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                <span>自動同步</span>
+                <span id="autoSyncBadge" class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400">已關閉</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">變更後自動上傳，開啟時自動拉取</p>
+            </div>
+
+            <button type="button" id="btnAutoSyncToggle" role="switch" aria-checked="false" aria-label="切換自動同步" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 dark:bg-slate-700 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+              <span id="autoSyncKnob" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+            </button>
+          </div>
+
+          <!-- 手動上傳與下載按鈕 -->
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
             <button type="button" id="btnCloudPush" class="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-1 active:scale-98 transition">
               <span>⬆️ 上傳至雲端</span>
             </button>
@@ -424,7 +443,7 @@
             <polyline points="17 8 12 3 7 8"/>
             <line x1="12" y1="3" x2="12" y2="15"/>
           </svg>
-          <span>匯出全部資料 (.json)</span>
+          <span>匯出本機備份 (.json)</span>
         </button>
 
         <label class="w-full h-11 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer active:scale-98 transition">
@@ -433,7 +452,7 @@
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          <span>從備份檔匯入還原 (.json)</span>
+          <span>從本機備份還原 (.json)</span>
           <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
         </label>
       </div>
@@ -449,12 +468,14 @@
 
       // 本機儲存鍵值
       const STORAGE_NOTES_KEY = 'pocket_notes_items_v2';
+      const STORAGE_DELETED_KEY = 'pocket_notes_deleted_ids_v1';
       const STORAGE_LEGACY_KEY = 'mobile_sticky_notes_v1';
       const STORAGE_THEME_KEY = 'pocket_notes_theme_v1';
       const STORAGE_COLOR_NAMES_KEY = 'pocket_notes_color_names_v1';
       const STORAGE_FONT_SIZE_KEY = 'pocket_notes_font_size_v1';
       const STORAGE_GAS_URL_KEY = 'pocket_notes_gas_url_v1';
       const STORAGE_LAST_SYNC_KEY = 'pocket_notes_last_sync_v1';
+      const STORAGE_AUTO_SYNC_KEY = 'pocket_notes_auto_sync_v1';
 
       // 字號設定對照表（「小」維持 16px，與原版完全一致）
       const FONT_SIZE_PRESETS = {
@@ -520,15 +541,21 @@
 
       // 應用程式狀態
       let items = [];
+      let deletedIds = []; // 記錄已刪除的 ID，確保跨裝置自動同步時不會復活已刪除項目
       let colorNames = { ...DEFAULT_COLOR_NAMES };
       let currentFontSize = 'small';
-      let filterType = 'all'; // 'all' | 'note' | 'list' | 'list_done' | 'list_undone'
+      let filterType = 'all';
       let filterColor = 'all';
       let searchQuery = '';
       let sortOrder = 'dateDesc';
 
+      // 雲端與自動同步狀態
+      let isAutoSyncEnabled = false;
+      let autoPushTimer = null;
+      let isCloudSyncing = false;
+
       // 編輯器視窗狀態
-      let currentModalType = 'note'; // 'note' | 'list'
+      let currentModalType = 'note';
       let currentModalColor = 'yellow';
       let currentModalPinned = false;
       let currentModalTodos = [];
@@ -586,12 +613,17 @@
         confirmNoteTitle: document.getElementById('confirmNoteTitle'),
         btnCancelDelete: document.getElementById('btnCancelDelete'),
         btnConfirmDelete: document.getElementById('btnConfirmDelete'),
-        // 備份還原 Modal
+        // 備份還原與同步 Modal
         btnBackupModal: document.getElementById('btnBackupModal'),
+        headerSyncDot: document.getElementById('headerSyncDot'),
+        headerBackupLabel: document.getElementById('headerBackupLabel'),
         backupModal: document.getElementById('backupModal'),
         btnCloseBackup: document.getElementById('btnCloseBackup'),
         lastCloudSyncText: document.getElementById('lastCloudSyncText'),
         gasUrlInput: document.getElementById('gasUrlInput'),
+        btnAutoSyncToggle: document.getElementById('btnAutoSyncToggle'),
+        autoSyncKnob: document.getElementById('autoSyncKnob'),
+        autoSyncBadge: document.getElementById('autoSyncBadge'),
         btnCloudPush: document.getElementById('btnCloudPush'),
         btnCloudPull: document.getElementById('btnCloudPull'),
         btnExportJson: document.getElementById('btnExportJson'),
@@ -599,7 +631,7 @@
         toast: document.getElementById('toast')
       };
 
-      // 套用字體大小（「小」= 16px，與原版完全一致）
+      // 套用字體大小
       function applyFontSize(sizeKey, notify = false) {
         const preset = FONT_SIZE_PRESETS[sizeKey] ? sizeKey : 'small';
         currentFontSize = preset;
@@ -696,11 +728,14 @@
         }
       }
 
-      function saveColorNames() {
+      function saveColorNames(triggerAutoSync = true) {
         try {
           localStorage.setItem(STORAGE_COLOR_NAMES_KEY, JSON.stringify(colorNames));
         } catch (e) {
           console.error('儲存顏色名稱失敗:', e);
+        }
+        if (triggerAutoSync) {
+          scheduleAutoPush();
         }
       }
 
@@ -737,7 +772,6 @@
           el.colorFilterBar.appendChild(btn);
         });
 
-        // 同步更新編輯器色票的無障礙與提示標題
         document.querySelectorAll('.color-swatch').forEach((swatch) => {
           const key = swatch.getAttribute('data-color');
           const name = colorNames[key] || DEFAULT_COLOR_NAMES[key];
@@ -746,7 +780,7 @@
         });
       }
 
-      // 正規化單筆資料結構（相容舊版純便簽資料）
+      // 正規化單筆資料結構
       function normalizeItem(raw) {
         const type = raw.type === 'list' ? 'list' : 'note';
         const todos = Array.isArray(raw.todos)
@@ -773,6 +807,12 @@
       // 讀取與寫入 localStorage
       function loadItems() {
         try {
+          const rawDeleted = localStorage.getItem(STORAGE_DELETED_KEY);
+          if (rawDeleted) {
+            const parsedDel = JSON.parse(rawDeleted);
+            if (Array.isArray(parsedDel)) deletedIds = parsedDel;
+          }
+
           const rawV2 = localStorage.getItem(STORAGE_NOTES_KEY);
           if (rawV2) {
             const parsed = JSON.parse(rawV2);
@@ -786,7 +826,7 @@
             const parsedV1 = JSON.parse(rawV1);
             if (Array.isArray(parsedV1)) {
               items = parsedV1.map(normalizeItem);
-              saveItems();
+              saveItems(false);
               return;
             }
           }
@@ -822,14 +862,18 @@
             updatedAt: Date.now() - 1000
           }
         ];
-        saveItems();
+        saveItems(false);
       }
 
-      function saveItems() {
+      function saveItems(triggerAutoSync = true) {
         try {
           localStorage.setItem(STORAGE_NOTES_KEY, JSON.stringify(items));
+          localStorage.setItem(STORAGE_DELETED_KEY, JSON.stringify(deletedIds.slice(-300)));
         } catch (e) {
           showToast('儲存失敗：瀏覽器空間不足');
+        }
+        if (triggerAutoSync) {
+          scheduleAutoPush();
         }
       }
 
@@ -1379,6 +1423,9 @@
 
       function executeDeleteItem() {
         if (!pendingDeleteId) return;
+        if (!deletedIds.includes(pendingDeleteId)) {
+          deletedIds.push(pendingDeleteId);
+        }
         items = items.filter((i) => i.id !== pendingDeleteId);
         saveItems();
         renderItems();
@@ -1394,6 +1441,7 @@
           version: 2,
           exportedAt: new Date().toISOString(),
           colorNames,
+          deletedIds,
           items
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -1432,7 +1480,7 @@
                 const val = typeof parsed.colorNames[key] === 'string' ? parsed.colorNames[key].trim() : '';
                 if (val) colorNames[key] = val;
               });
-              saveColorNames();
+              saveColorNames(false);
               renderColorFilterBar();
             }
 
@@ -1442,6 +1490,8 @@
             rawList.forEach((raw) => {
               if (!raw || typeof raw !== 'object') return;
               const normalized = normalizeItem(raw);
+              // 手動匯入時若之前刪過則恢復它
+              deletedIds = deletedIds.filter((delId) => delId !== normalized.id);
               if (!existingMap.has(normalized.id)) {
                 addedCount++;
               }
@@ -1463,7 +1513,31 @@
         reader.readAsText(file);
       }
 
-      // 初始化 Google Apps Script 雲端同步 UI
+      // ==========================================
+      // Google Apps Script 雲端同步（手動 + 自動）
+      // ==========================================
+
+      function updateAutoSyncUI() {
+        const on = isAutoSyncEnabled;
+        el.btnAutoSyncToggle.setAttribute('aria-checked', String(on));
+
+        if (on) {
+          el.btnAutoSyncToggle.className = 'relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-emerald-500 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500/50';
+          el.autoSyncKnob.className = 'pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out translate-x-5';
+          el.autoSyncBadge.textContent = '已開啟';
+          el.autoSyncBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300';
+          el.headerSyncDot.classList.remove('hidden');
+          el.headerBackupLabel.textContent = '已同步';
+        } else {
+          el.btnAutoSyncToggle.className = 'relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 dark:bg-slate-700 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500/50';
+          el.autoSyncKnob.className = 'pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out translate-x-0';
+          el.autoSyncBadge.textContent = '已關閉';
+          el.autoSyncBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+          el.headerSyncDot.classList.add('hidden');
+          el.headerBackupLabel.textContent = '備份';
+        }
+      }
+
       function initCloudSyncUI() {
         try {
           el.gasUrlInput.value = localStorage.getItem(STORAGE_GAS_URL_KEY) || '';
@@ -1471,30 +1545,88 @@
           if (lastSync) {
             el.lastCloudSyncText.textContent = `上次：${lastSync}`;
           }
+          isAutoSyncEnabled = localStorage.getItem(STORAGE_AUTO_SYNC_KEY) === 'true';
         } catch (e) {}
 
+        updateAutoSyncUI();
+
         el.gasUrlInput.addEventListener('change', () => {
+          const val = el.gasUrlInput.value.trim();
           try {
-            localStorage.setItem(STORAGE_GAS_URL_KEY, el.gasUrlInput.value.trim());
+            localStorage.setItem(STORAGE_GAS_URL_KEY, val);
           } catch (e) {}
+          if (!val && isAutoSyncEnabled) {
+            isAutoSyncEnabled = false;
+            try { localStorage.setItem(STORAGE_AUTO_SYNC_KEY, 'false'); } catch (e) {}
+            updateAutoSyncUI();
+          }
+        });
+
+        // 綠色自動同步開關點擊事件
+        el.btnAutoSyncToggle.addEventListener('click', () => {
+          const url = el.gasUrlInput.value.trim();
+          if (!isAutoSyncEnabled && !url) {
+            showToast('請先在上方貼上 Apps Script 網址');
+            el.gasUrlInput.focus();
+            return;
+          }
+          if (url) {
+            try { localStorage.setItem(STORAGE_GAS_URL_KEY, url); } catch (e) {}
+          }
+
+          isAutoSyncEnabled = !isAutoSyncEnabled;
+          try {
+            localStorage.setItem(STORAGE_AUTO_SYNC_KEY, String(isAutoSyncEnabled));
+          } catch (e) {}
+          updateAutoSyncUI();
+
+          if (isAutoSyncEnabled) {
+            showToast('已開啟自動同步，正在同步最新資料...');
+            pushToGoogleSheets({ silent: true });
+          } else {
+            clearTimeout(autoPushTimer);
+            showToast('已關閉自動同步（可改用手動上傳/下載）');
+          }
         });
       }
 
+      // 防抖自動上傳（變更後 1.5 秒自動背景上傳）
+      function scheduleAutoPush() {
+        if (!isAutoSyncEnabled) return;
+        const url = (el.gasUrlInput.value || localStorage.getItem(STORAGE_GAS_URL_KEY) || '').trim();
+        if (!url) return;
+
+        el.headerBackupLabel.textContent = '同步中...';
+        clearTimeout(autoPushTimer);
+        autoPushTimer = setTimeout(() => {
+          pushToGoogleSheets({ silent: true });
+        }, 1500);
+      }
+
       // 上傳至 Google Apps Script 試算表
-      async function pushToGoogleSheets() {
-        const url = el.gasUrlInput.value.trim();
+      async function pushToGoogleSheets({ silent = false } = {}) {
+        const url = (el.gasUrlInput.value || localStorage.getItem(STORAGE_GAS_URL_KEY) || '').trim();
         if (!url) {
-          showToast('請先貼上 Apps Script 網址');
-          el.gasUrlInput.focus();
+          if (!silent) {
+            showToast('請先貼上 Apps Script 網址');
+            el.gasUrlInput.focus();
+          }
           return;
         }
         try {
           localStorage.setItem(STORAGE_GAS_URL_KEY, url);
         } catch (e) {}
 
-        el.btnCloudPush.disabled = true;
+        if (isCloudSyncing) return;
+        isCloudSyncing = true;
+
         const originalHtml = el.btnCloudPush.innerHTML;
-        el.btnCloudPush.innerHTML = '<span>上傳中...</span>';
+        if (!silent) {
+          el.btnCloudPush.disabled = true;
+          el.btnCloudPush.innerHTML = '<span>上傳中...</span>';
+        } else {
+          el.headerBackupLabel.textContent = '上傳中...';
+        }
 
         try {
           const payload = {
@@ -1502,6 +1634,7 @@
             version: 2,
             exportedAt: new Date().toISOString(),
             colorNames,
+            deletedIds: deletedIds.slice(-300),
             items
           };
 
@@ -1518,40 +1651,59 @@
               localStorage.setItem(STORAGE_LAST_SYNC_KEY, syncTime);
             } catch (e) {}
             el.lastCloudSyncText.textContent = `上次：${syncTime}`;
-            showToast(`雲端備份成功（共 ${result.count} 筆）`);
+            if (!silent) {
+              showToast(`雲端備份成功（共 ${result.count} 筆）`);
+            }
           } else {
             throw new Error(result.message || '同步失敗');
           }
         } catch (err) {
-          showToast(`上傳失敗：${err.message}`);
+          if (!silent) {
+            showToast(`上傳失敗：${err.message}`);
+          } else {
+            console.warn('自動上傳失敗:', err);
+          }
         } finally {
-          el.btnCloudPush.disabled = false;
-          el.btnCloudPush.innerHTML = originalHtml;
+          isCloudSyncing = false;
+          if (!silent) {
+            el.btnCloudPush.disabled = false;
+            el.btnCloudPush.innerHTML = originalHtml;
+          }
+          updateAutoSyncUI();
         }
       }
 
       // 從 Google Apps Script 試算表下載還原
-      async function pullFromGoogleSheets() {
-        const url = el.gasUrlInput.value.trim();
+      async function pullFromGoogleSheets({ silent = false } = {}) {
+        const url = (el.gasUrlInput.value || localStorage.getItem(STORAGE_GAS_URL_KEY) || '').trim();
         if (!url) {
-          showToast('請先貼上 Apps Script 網址');
-          el.gasUrlInput.focus();
+          if (!silent) {
+            showToast('請先貼上 Apps Script 網址');
+            el.gasUrlInput.focus();
+          }
           return;
         }
         try {
           localStorage.setItem(STORAGE_GAS_URL_KEY, url);
         } catch (e) {}
 
-        el.btnCloudPull.disabled = true;
+        if (isCloudSyncing) return;
+        isCloudSyncing = true;
+
         const originalHtml = el.btnCloudPull.innerHTML;
-        el.btnCloudPull.innerHTML = '<span>下載中...</span>';
+        if (!silent) {
+          el.btnCloudPull.disabled = true;
+          el.btnCloudPull.innerHTML = '<span>下載中...</span>';
+        } else {
+          el.headerBackupLabel.textContent = '更新中...';
+        }
 
         try {
           const res = await fetch(url);
           const result = await res.json();
 
           if (result.status === 'empty') {
-            showToast('雲端目前沒有備份資料');
+            if (!silent) showToast('雲端目前沒有備份資料');
             return;
           }
           if (result.status !== 'ok' || !result.data) {
@@ -1559,40 +1711,82 @@
           }
 
           const parsed = result.data;
+          let hasAnyChange = false;
+
           if (parsed.colorNames && typeof parsed.colorNames === 'object') {
             COLOR_KEYS.forEach((key) => {
               const val = typeof parsed.colorNames[key] === 'string' ? parsed.colorNames[key].trim() : '';
-              if (val) colorNames[key] = val;
+              if (val && val !== colorNames[key]) {
+                colorNames[key] = val;
+                hasAnyChange = true;
+              }
             });
-            saveColorNames();
-            renderColorFilterBar();
+            if (hasAnyChange) {
+              saveColorNames(false);
+              renderColorFilterBar();
+            }
           }
+
+          // 合併雲端刪除紀錄
+          const cloudDeleted = Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [];
+          const combinedDeletedSet = new Set([...deletedIds, ...cloudDeleted]);
+          deletedIds = Array.from(combinedDeletedSet).slice(-300);
 
           const rawList = Array.isArray(parsed.items) ? parsed.items : [];
           const mergedMap = new Map(items.map((i) => [i.id, i]));
           let updatedCount = 0;
 
+          // 移除已被雲端刪除的本機項目
+          for (const [localId] of mergedMap) {
+            if (combinedDeletedSet.has(localId)) {
+              mergedMap.delete(localId);
+              hasAnyChange = true;
+            }
+          }
+
           rawList.forEach((raw) => {
             if (!raw || typeof raw !== 'object') return;
             const incoming = normalizeItem(raw);
+            if (combinedDeletedSet.has(incoming.id)) return;
+
             const local = mergedMap.get(incoming.id);
-            if (!local || (incoming.updatedAt || 0) >= (local.updatedAt || 0)) {
+            if (!local || (incoming.updatedAt || 0) > (local.updatedAt || 0)) {
               mergedMap.set(incoming.id, incoming);
               updatedCount++;
+              hasAnyChange = true;
             }
           });
 
           items = Array.from(mergedMap.values());
-          saveItems();
-          renderItems();
-          el.backupModal.classList.add('hidden');
-          el.backupModal.classList.remove('flex');
-          showToast(`雲端還原完成（同步 ${updatedCount} 筆）`);
+          saveItems(false); // 下載合併時不重複觸發自動上傳
+          if (hasAnyChange || !silent) {
+            renderItems();
+          }
+
+          const nowStr = new Date().toLocaleString('zh-TW');
+          try { localStorage.setItem(STORAGE_LAST_SYNC_KEY, nowStr); } catch (e) {}
+          el.lastCloudSyncText.textContent = `上次：${nowStr}`;
+
+          if (!silent) {
+            el.backupModal.classList.add('hidden');
+            el.backupModal.classList.remove('flex');
+            showToast(`雲端還原完成（同步 ${updatedCount} 筆）`);
+          } else if (updatedCount > 0) {
+            showToast(`已從雲端同步 ${updatedCount} 筆更新`);
+          }
         } catch (err) {
-          showToast(`下載失敗：${err.message}`);
+          if (!silent) {
+            showToast(`下載失敗：${err.message}`);
+          } else {
+            console.warn('自動拉取失敗:', err);
+          }
         } finally {
-          el.btnCloudPull.disabled = false;
-          el.btnCloudPull.innerHTML = originalHtml;
+          isCloudSyncing = false;
+          if (!silent) {
+            el.btnCloudPull.disabled = false;
+            el.btnCloudPull.innerHTML = originalHtml;
+          }
+          updateAutoSyncUI();
         }
       }
 
@@ -1732,7 +1926,7 @@
             const val = input ? input.value.trim() : '';
             colorNames[key] = val || DEFAULT_COLOR_NAMES[key];
           });
-          saveColorNames();
+          saveColorNames(true);
           renderColorFilterBar();
           setModalColor(currentModalColor);
           renderItems();
@@ -1773,8 +1967,8 @@
         });
 
         initCloudSyncUI();
-        el.btnCloudPush.addEventListener('click', pushToGoogleSheets);
-        el.btnCloudPull.addEventListener('click', pullFromGoogleSheets);
+        el.btnCloudPush.addEventListener('click', () => pushToGoogleSheets({ silent: false }));
+        el.btnCloudPull.addEventListener('click', () => pullFromGoogleSheets({ silent: false }));
 
         el.btnExportJson.addEventListener('click', exportItemsToJson);
         el.importFileInput.addEventListener('change', handleImportJson);
@@ -1786,6 +1980,13 @@
             localStorage.setItem(STORAGE_THEME_KEY, nextIsDark ? 'dark' : 'light');
           } catch (e) {}
         });
+
+        // 當開啟「自動同步」且切回頁面時，自動從雲端拉取最新更新
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && isAutoSyncEnabled) {
+            pullFromGoogleSheets({ silent: true });
+          }
+        });
       }
 
       // 啟動應用
@@ -1796,6 +1997,11 @@
       renderColorFilterBar();
       bindEvents();
       renderItems();
+
+      // 若已開啟自動同步，開啟網頁時自動拉取雲端最新狀態
+      if (isAutoSyncEnabled) {
+        pullFromGoogleSheets({ silent: true });
+      }
     })();
   </script>
 </body>
