@@ -50,16 +50,6 @@
       overflow-x: clip;
     }
 
-    /* 修正手機 Safari / WebKit 原生 date 框撐破寬度與右邊被切掉 */
-	input[type="date"] {
-      display: block;
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-      line-height: normal;
-    }
-
     /* 抽屜彈窗與捲動區：鎖定橫向位移，只允許垂直滑動 */
     [role="dialog"],
     [role="dialog"] > div {
@@ -80,10 +70,6 @@
     .no-scrollbar {
       -ms-overflow-style: none;
       scrollbar-width: none;
-    }
-
-    html.dark input[type="date"]::-webkit-calendar-picker-indicator {
-      filter: invert(1);
     }
 
     .line-clamp-5 {
@@ -168,9 +154,9 @@
         </div>
 
         <select id="sortSelect" aria-label="排序方式" class="h-11 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400/60 shrink-0">
-          <option value="dateDesc">日期新→舊</option>
-          <option value="dateAsc">日期舊→新</option>
           <option value="updatedDesc">最近編輯</option>
+          <option value="updatedAsc">最早編輯</option>
+          <option value="titleAsc">標題 A→Z</option>
         </select>
       </div>
 
@@ -282,20 +268,10 @@
           </div>
         </div>
 
-        <!-- 標題與日期 -->
-        <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 min-w-0">
-          <div class="sm:col-span-3 flex flex-col min-w-0">
-            <label for="noteTitleInput" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">標題</label>
-            <input type="text" id="noteTitleInput" placeholder="輸入標題（例如：今日待辦、採買清單）" maxlength="50" class="w-full min-w-0 h-11 px-3.5 rounded-xl bg-white/85 dark:bg-slate-950/60 border border-slate-300/80 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
-          </div>
-
-          <div class="sm:col-span-2 flex flex-col min-w-0">
-            <div class="flex items-center justify-between mb-1.5">
-              <label for="noteDateInput" class="text-xs font-bold text-slate-600 dark:text-slate-300">日期</label>
-              <button type="button" id="btnSetTodayDate" class="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline">設為今天</button>
-            </div>
-            <input type="date" id="noteDateInput" required class="w-full min-w-0 h-11 px-3 rounded-xl bg-white/85 dark:bg-slate-950/60 border border-slate-300/80 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
-          </div>
+        <!-- 標題 -->
+        <div class="flex flex-col min-w-0">
+          <label for="noteTitleInput" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">標題</label>
+          <input type="text" id="noteTitleInput" placeholder="輸入標題（例如：今日待辦、採買清單）" maxlength="50" class="w-full min-w-0 h-11 px-3.5 rounded-xl bg-white/85 dark:bg-slate-950/60 border border-slate-300/80 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
         </div>
 
         <!-- 卡片底色選擇與自訂名稱 -->
@@ -574,7 +550,7 @@
       let filterType = 'all';
       let filterColor = 'all';
       let searchQuery = '';
-      let sortOrder = 'dateDesc';
+      let sortOrder = 'updatedDesc';
 
       // 雲端與自動同步狀態
       let isAutoSyncEnabled = false;
@@ -618,8 +594,6 @@
         modeBtnNote: document.getElementById('modeBtnNote'),
         modeBtnList: document.getElementById('modeBtnList'),
         noteTitleInput: document.getElementById('noteTitleInput'),
-        noteDateInput: document.getElementById('noteDateInput'),
-        btnSetTodayDate: document.getElementById('btnSetTodayDate'),
         selectedColorNameBadge: document.getElementById('selectedColorNameBadge'),
         btnEditColorNames: document.getElementById('btnEditColorNames'),
         noteContentSection: document.getElementById('noteContentSection'),
@@ -692,24 +666,13 @@
         applyFontSize(saved, false);
       }
 
-      // 取得今天日期字串 (YYYY-MM-DD)
-      function getTodayString() {
+      // 取得今天日期字串（僅用於匯出備份檔名）
+      function getBackupDateSuffix() {
         const now = new Date();
         const y = now.getFullYear();
         const m = String(now.getMonth() + 1).padStart(2, '0');
         const d = String(now.getDate()).padStart(2, '0');
         return `${y}-${m}-${d}`;
-      }
-
-      // 格式化日期顯示
-      function formatDisplayDate(dateStr) {
-        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '未設定日期';
-        const [y, m, d] = dateStr.split('-').map(Number);
-        const dt = new Date(y, m - 1, d);
-        const weekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
-        const todayStr = getTodayString();
-        const prefix = dateStr === todayStr ? '今天 · ' : '';
-        return `${prefix}${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')} (${weekdays[dt.getDay()]})`;
       }
 
       // 顯示 Toast 提示
@@ -808,7 +771,7 @@
         });
       }
 
-      // 正規化單筆資料結構
+      // 正規化單筆資料結構（不含日期欄位）
       function normalizeItem(raw) {
         const type = raw.type === 'list' ? 'list' : 'note';
         const todos = Array.isArray(raw.todos)
@@ -823,7 +786,6 @@
           id: raw.id || generateId('item'),
           type,
           title: String(raw.title || ''),
-          date: /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : getTodayString(),
           content: String(raw.content || ''),
           todos,
           color: COLOR_THEMES[raw.color] ? raw.color : 'yellow',
@@ -867,7 +829,6 @@
             id: 'welcome-list-1',
             type: 'list',
             title: '今日待辦清單 ☑️',
-            date: getTodayString(),
             content: '',
             todos: [
               { id: 't-1', text: '直接點擊左側方框即可完成並劃掉事項', done: true },
@@ -882,7 +843,6 @@
             id: 'welcome-note-1',
             type: 'note',
             title: '隨手便簽 📝',
-            date: getTodayString(),
             content: '點擊右下角「＋ 便簽」或「＋ 待辦清單」，可隨時切換記錄自由文字筆記或可勾選劃掉的任務清單！',
             todos: [],
             color: 'yellow',
@@ -919,28 +879,27 @@
             if (!kw) return true;
 
             const titleMatch = (item.title || '').toLowerCase().includes(kw);
-            const dateMatch = (item.date || '').includes(kw);
             const contentMatch = (item.content || '').toLowerCase().includes(kw);
             const colorLabel = (colorNames[item.color] || '').toLowerCase();
             const colorMatch = colorLabel.includes(kw);
             const todoMatch = Array.isArray(item.todos) && item.todos.some((t) => t.text.toLowerCase().includes(kw));
-            return titleMatch || dateMatch || contentMatch || colorMatch || todoMatch;
+            return titleMatch || contentMatch || colorMatch || todoMatch;
           })
           .sort((a, b) => {
             if (Boolean(a.pinned) !== Boolean(b.pinned)) {
               return a.pinned ? -1 : 1;
             }
-            if (sortOrder === 'dateAsc') {
-              return (a.date || '').localeCompare(b.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0);
+            if (sortOrder === 'updatedAsc') {
+              return (a.updatedAt || 0) - (b.updatedAt || 0);
             }
-            if (sortOrder === 'updatedDesc') {
-              return (b.updatedAt || 0) - (a.updatedAt || 0);
+            if (sortOrder === 'titleAsc') {
+              return (a.title || '').localeCompare(b.title || '', 'zh-Hant') || (b.updatedAt || 0) - (a.updatedAt || 0);
             }
-            return (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0);
+            return (b.updatedAt || 0) - (a.updatedAt || 0);
           });
       }
 
-      // 渲染主畫面卡片列表（使用 break-inside-avoid 與 mb-3.5 讓瀑布流緊密排列）
+      // 渲染主畫面卡片列表
       function renderItems() {
         const filtered = getFilteredItems();
         const noteCount = items.filter((i) => i.type === 'note').length;
@@ -977,10 +936,10 @@
           const leftBadges = document.createElement('div');
           leftBadges.className = 'flex items-center gap-1.5 flex-wrap min-w-0';
 
-          const dateSpan = document.createElement('span');
-          dateSpan.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold ${theme.badge}`;
-          dateSpan.textContent = formatDisplayDate(item.date);
-          leftBadges.appendChild(dateSpan);
+          const typeBadge = document.createElement('span');
+          typeBadge.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold ${theme.badge}`;
+          typeBadge.textContent = isList ? '☑️ 清單' : '📝 便簽';
+          leftBadges.appendChild(typeBadge);
 
           const currentColorName = colorNames[item.color];
           if (currentColorName && currentColorName !== DEFAULT_COLOR_NAMES[item.color]) {
@@ -1325,7 +1284,6 @@
           el.modalTitle.textContent = existingItem.type === 'list' ? '編輯待辦清單' : '編輯便簽';
           el.noteIdInput.value = existingItem.id;
           el.noteTitleInput.value = existingItem.title || '';
-          el.noteDateInput.value = existingItem.date || getTodayString();
           el.noteContentInput.value = existingItem.content || '';
           currentModalTodos = Array.isArray(existingItem.todos)
             ? existingItem.todos.map((t) => ({ ...t }))
@@ -1338,7 +1296,6 @@
           el.modalTitle.textContent = defaultMode === 'list' ? '新增待辦清單' : '新增便簽';
           el.noteIdInput.value = '';
           el.noteTitleInput.value = '';
-          el.noteDateInput.value = getTodayString();
           el.noteContentInput.value = '';
           currentModalTodos = [];
           currentModalPinned = false;
@@ -1367,7 +1324,6 @@
         e.preventDefault();
         const id = el.noteIdInput.value.trim();
         const title = el.noteTitleInput.value.trim();
-        const date = el.noteDateInput.value || getTodayString();
         const content = el.noteContentInput.value.trim();
 
         const pendingTodoText = el.newTodoInput.value.trim();
@@ -1403,7 +1359,6 @@
               ...items[idx],
               type: currentModalType,
               title,
-              date,
               content: currentModalType === 'note' ? content : '',
               todos: currentModalType === 'list' ? cleanedTodos : [],
               color: currentModalColor,
@@ -1417,7 +1372,6 @@
             id: generateId(currentModalType),
             type: currentModalType,
             title,
-            date,
             content: currentModalType === 'note' ? content : '',
             todos: currentModalType === 'list' ? cleanedTodos : [],
             color: currentModalColor,
@@ -1476,7 +1430,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `PocketNotes_備份_${getTodayString()}.json`;
+        a.download = `PocketNotes_備份_${getBackupDateSuffix()}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1788,7 +1742,6 @@
             const local = mergedMap.get(incoming.id);
             const incomingFingerprint = JSON.stringify({
               title: incoming.title,
-              date: incoming.date,
               content: incoming.content,
               color: incoming.color,
               pinned: incoming.pinned,
@@ -1797,7 +1750,6 @@
             const localFingerprint = local
               ? JSON.stringify({
                   title: local.title,
-                  date: local.date,
                   content: local.content,
                   color: local.color,
                   pinned: local.pinned,
@@ -1948,11 +1900,6 @@
         el.btnModalPin.addEventListener('click', () => {
           currentModalPinned = !currentModalPinned;
           updateModalPinUI();
-        });
-
-        el.btnSetTodayDate.addEventListener('click', () => {
-          el.noteDateInput.value = getTodayString();
-          showToast('已設為今天日期');
         });
 
         document.querySelectorAll('.color-swatch').forEach((btn) => {
