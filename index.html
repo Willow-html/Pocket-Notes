@@ -97,7 +97,7 @@
 
     <!-- 頂部導覽列 -->
     <header class="sticky top-0 z-20 -mx-4 px-4 py-3 bg-slate-100/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
-      <!-- 第一行：Logo 與主標題 + 備份與深淺色切換 -->
+      <!-- 第一行：Logo 與主標題 + 重新整理、備份與深淺色切換 -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center text-slate-900 shadow-sm shrink-0">
@@ -112,8 +112,15 @@
           </div>
         </div>
 
-        <!-- 右側工具按鈕（備份同步與狀態燈、深淺色切換） -->
-        <div class="flex items-center gap-2 shrink-0">
+        <!-- 右側工具按鈕（重新整理、備份同步與狀態燈、深淺色切換） -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnRefreshPage" class="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-sm active:scale-95 transition shrink-0" aria-label="重新整理" title="重新整理（同步並重載頁面）">
+            <svg id="refreshIcon" class="w-4 h-4 transition-transform duration-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+          </button>
+
           <button type="button" id="btnBackupModal" class="h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition" title="備份與雲端同步">
             <span id="headerSyncDot" class="hidden w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="已開啟自動同步"></span>
             <svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -602,6 +609,8 @@
         btnQuickEditColors: document.getElementById('btnQuickEditColors'),
         btnNewNote: document.getElementById('btnNewNote'),
         btnNewList: document.getElementById('btnNewList'),
+        btnRefreshPage: document.getElementById('btnRefreshPage'),
+        refreshIcon: document.getElementById('refreshIcon'),
         btnThemeToggle: document.getElementById('btnThemeToggle'),
         // 編輯器 Modal
         editorModal: document.getElementById('editorModal'),
@@ -1395,7 +1404,6 @@
       // ==========================================
 
       function setAutoSaveIndicator(state) {
-        // 保持固定靜態顯示，不在輸入時跳動或變色
         if (el.autoSaveStatusText) {
           el.autoSaveStatusText.textContent = '自動儲存';
           el.autoSaveStatusText.className = 'text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none';
@@ -1541,7 +1549,6 @@
 
       // 刪除流程
       function requestDeleteItem(id) {
-        // 若正在編輯尚未建檔的全新空白卡片，直接關閉抽屜即可
         if (!id) {
           el.editorModal.classList.add('hidden');
           el.editorModal.classList.remove('flex');
@@ -1966,6 +1973,27 @@
         }
       }
 
+      // 重新整理按鈕行為（先同步未上傳變更並拉取最新雲端資料，再重新載入頁面）
+      async function handlePageRefresh() {
+        if (el.refreshIcon) {
+          el.refreshIcon.classList.add('rotate-360');
+          el.refreshIcon.style.transform = 'rotate(360deg)';
+        }
+        el.btnRefreshPage.disabled = true;
+
+        try {
+          if (isAutoSyncEnabled) {
+            if (hasPendingLocalPush) {
+              clearTimeout(autoPushTimer);
+              await pushToGoogleSheets({ silent: true });
+            }
+            await pullFromGoogleSheets({ silent: true });
+          }
+        } catch (e) {}
+
+        window.location.reload();
+      }
+
       // 深淺色模式初始化與切換
       function applyTheme(isDark) {
         document.documentElement.classList.toggle('dark', isDark);
@@ -1997,6 +2025,9 @@
             renderItems();
           }
         });
+
+        // 重新整理頁面按鈕
+        el.btnRefreshPage.addEventListener('click', handlePageRefresh);
 
         // 切換首頁卡片高度限制（精簡預覽 / 全部展開）
         el.btnCompactToggle.addEventListener('click', () => {
