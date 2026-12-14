@@ -51,14 +51,13 @@
     }
 
     /* 修正手機 Safari / WebKit 原生 date 框撐破寬度與右邊被切掉 */
-    input[type="date"] {
+	input[type="date"] {
       display: block;
       width: 100%;
       max-width: 100%;
       min-width: 0;
       box-sizing: border-box;
-      -webkit-appearance: none;
-      appearance: none;
+      line-height: normal;
     }
 
     /* 抽屜彈窗與捲動區：鎖定橫向位移，只允許垂直滑動 */
