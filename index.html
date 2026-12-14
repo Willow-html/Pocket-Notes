@@ -258,8 +258,8 @@
       <div class="px-5 pt-3.5 pb-2.5 flex items-center justify-between gap-2 border-b border-black/5 dark:border-white/10 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <h2 id="modalTitle" class="text-base font-extrabold truncate">新增項目</h2>
-          <button type="button" id="btnModalPin" class="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 shrink-0 transition" title="釘選置頂">
-            <span>📌</span>
+	      <button type="button" id="btnModalPin" class="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 shrink-0 transition" title="釘選置頂">
+            <span id="modalPinIcon">📌</span>
             <span id="modalPinText">釘選</span>
           </button>
         </div>
@@ -1012,8 +1012,8 @@
             ? 'bg-black/10 dark:bg-white/15 opacity-100'
             : 'opacity-45 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10'
         }`;
-        pinBtn.title = item.pinned ? '取消置頂' : '釘選置頂';
-        pinBtn.textContent = '📌';
+		pinBtn.title = item.pinned ? '取消置頂' : '釘選置頂';
+        pinBtn.textContent = item.pinned ? '📍' : '📌';
         pinBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           togglePinItem(item.id);
@@ -1392,13 +1392,16 @@
         el.colorNamesModal.classList.remove('flex');
       }
 
-      // 更新編輯器內釘選按鈕狀態
+	  // 更新編輯器內釘選按鈕狀態
       function updateModalPinUI() {
+        const iconEl = document.getElementById('modalPinIcon');
         if (currentModalPinned) {
           el.btnModalPin.className = 'h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-amber-400 text-slate-950 shrink-0 transition';
+          if (iconEl) iconEl.textContent = '📍';
           el.modalPinText.textContent = '已釘選';
         } else {
           el.btnModalPin.className = 'h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 shrink-0 transition';
+          if (iconEl) iconEl.textContent = '📌';
           el.modalPinText.textContent = '釘選';
         }
       }
