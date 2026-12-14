@@ -31,8 +31,7 @@
     };
   </script>
 
-<!-- 1. 替換 <style> 中的 html 區塊：讓卡片與編輯器隨字號縮放，但頂部導覽列保持精緻比例 -->
-	<style>
+  <style>
     * {
       -webkit-tap-highlight-color: transparent;
     }
@@ -94,16 +93,48 @@
       text-decoration-thickness: 1.8px;
       opacity: 0.52;
     }
+
+    /* 密碼錯誤搖晃動畫 */
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shakeX 0.35s ease-in-out;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen antialiased selection:bg-amber-300 selection:text-slate-900">
 
-  <!-- 主容器 -->
-  <div class="max-w-4xl mx-auto px-4">
+  <!-- 全站隱私密碼鎖定遮罩層 -->
+  <div id="lockScreenOverlay" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-xl p-4" role="dialog" aria-modal="true" aria-labelledby="lockScreenTitle">
+    <div id="lockScreenCard" class="w-full max-w-xs rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center">
+      <div class="w-14 h-14 mx-auto mb-3.5 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 text-slate-950 flex items-center justify-center shadow-sm">
+        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h2 id="lockScreenTitle" class="text-lg font-extrabold">Pocket Notes 已鎖定</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">請輸入隱私密碼以檢視便簽與清單</p>
 
-<!-- 2. 替換整個 <header> ... </header> 區塊 -->
+      <form id="unlockForm" class="mt-5 space-y-3">
+        <input type="password" id="unlockPasswordInput" inputmode="text" autocomplete="current-password" placeholder="輸入密碼..." class="w-full h-12 px-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-center text-base font-extrabold tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-400">
+        <p id="unlockErrorMsg" class="hidden text-xs font-bold text-rose-500">密碼錯誤，請再試一次</p>
+        <button type="submit" class="w-full h-12 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-sm shadow-sm active:scale-98 transition">
+          解鎖進入
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 主容器 -->
+  <div id="appMainWrapper" class="max-w-4xl mx-auto px-4">
+
+    <!-- 頂部導覽列 -->
     <header id="appHeader" class="sticky top-0 z-20 -mx-4 px-4 py-3 bg-slate-100/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
-      <!-- 第一行：左側 Logo + 雙層標題（絕不折行成四行） / 右側三顆功能鈕 -->
+	  <!-- 第一行：左側 Logo + 雙層標題 / 右側功能鈕（鎖定、重新整理、備份同步） -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-[40px] h-[40px] rounded-xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center text-slate-900 shadow-sm shrink-0">
@@ -118,8 +149,15 @@
           </div>
         </div>
 
-        <!-- 右側工具按鈕（重新整理、備份同步、深淺色切換） -->
+        <!-- 右側工具按鈕（立即鎖定、重新整理、備份同步） -->
         <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnQuickLock" class="hidden w-[38px] h-[38px] sm:w-[40px] sm:h-[40px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-amber-600 dark:text-amber-400 items-center justify-center shadow-sm active:scale-95 transition shrink-0" aria-label="立即鎖定" title="立即鎖定畫面">
+            <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </button>
+
           <button type="button" id="btnRefreshPage" class="w-[38px] h-[38px] sm:w-[40px] sm:h-[40px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-sm active:scale-95 transition shrink-0" aria-label="重新整理" title="重新整理（同步並重載頁面）">
             <svg id="refreshIcon" class="w-[16px] h-[16px] transition-transform duration-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
@@ -127,7 +165,7 @@
             </svg>
           </button>
 
-          <button type="button" id="btnBackupModal" class="h-[38px] sm:h-[40px] px-2.5 sm:px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-[12px] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap" title="備份與雲端同步">
+          <button type="button" id="btnBackupModal" class="h-[38px] sm:h-[40px] px-2.5 sm:px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-[12px] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap" title="備份、雲端同步與密碼鎖">
             <span id="headerSyncDot" class="hidden w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="已開啟自動同步"></span>
             <svg class="w-[15px] h-[15px] text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -136,29 +174,31 @@
             </svg>
             <span id="headerBackupLabel">備份</span>
           </button>
-
-          <button type="button" id="btnThemeToggle" class="w-[38px] h-[38px] sm:w-[40px] sm:h-[40px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-sm active:scale-95 transition shrink-0" aria-label="切換深淺色模式" title="切換深淺色模式">
-            <!-- 圖示由 JS 動態注入 -->
-          </button>
         </div>
       </div>
 
-	  <!-- 第二行：完整顯示統計資訊 + 右側字號大小切換器 -->
+      <!-- 第二行：左側統計資訊 + 右側深淺色切換與字號大小切換器 -->
       <div class="mt-2.5 flex items-center justify-between gap-2">
         <p class="text-[12px] font-medium text-slate-500 dark:text-slate-400 truncate min-w-0" id="noteStatsText">共 0 則項目</p>
 
-        <!-- 字號大小切換 -->
-        <div class="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs shrink-0" id="fontSizeGroup" role="group" aria-label="調整字體大小">
-          <span class="pl-1.5 pr-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 select-none whitespace-nowrap">字號</span>
-          <button type="button" data-font-size="small" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-extrabold transition" title="字體大小：小（預設）">小</button>
-          <button type="button" data-font-size="medium" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold transition" title="字體大小：中">中</button>
-          <button type="button" data-font-size="large" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold transition" title="字體大小：大">大</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- 深淺色模式切換（放在字號左方，高度與字號膠囊齊平） -->
+          <button type="button" id="btnThemeToggle" class="w-[30px] h-[30px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-2xs active:scale-95 transition shrink-0" aria-label="切換深淺色模式" title="切換深淺色模式">
+            <!-- 圖示由 JS 動態注入 -->
+          </button>
+
+          <!-- 字號大小切換 -->
+          <div class="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs shrink-0" id="fontSizeGroup" role="group" aria-label="調整字體大小">
+            <span class="pl-1.5 pr-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 select-none whitespace-nowrap">字號</span>
+            <button type="button" data-font-size="small" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-extrabold transition" title="字體大小：小（預設）">小</button>
+            <button type="button" data-font-size="medium" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold transition" title="字體大小：中">中</button>
+            <button type="button" data-font-size="large" class="font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold transition" title="字體大小：大">大</button>
+          </div>
         </div>
       </div>
 
       <!-- 第三行：左側「精簡/展開」按鈕 + 中間搜尋列 + 右側排序 -->
       <div class="mt-2.5 flex items-center gap-1.5 sm:gap-2">
-        <!-- 卡片預覽模式（精簡收合 / 全部展開） -->
         <button type="button" id="btnCompactToggle" class="h-[40px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[12px] font-extrabold text-slate-700 dark:text-slate-200 flex items-center gap-1 shadow-2xs active:scale-95 transition shrink-0 whitespace-nowrap" title="切換首頁卡片高度限制（精簡預覽 / 全部展開）">
           <span id="compactIcon">🗂️</span>
           <span id="compactLabel">精簡</span>
@@ -210,7 +250,7 @@
       </div>
     </header>
 
-    <!-- 卡片清單網格容器（水平輪流分配到各欄，置頂項目由左至右排在每欄最上方） -->
+    <!-- 卡片清單網格容器 -->
     <main class="mt-4">
       <div id="notesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 items-start">
         <!-- 便簽與待辦清單欄位由 JS 動態渲染 -->
@@ -230,7 +270,7 @@
     </main>
   </div>
 
-  <!-- 底部懸浮雙選擇按鈕列（快速選擇加入「便簽」或「待辦清單」） -->
+  <!-- 底部懸浮雙選擇按鈕列 -->
   <div class="fixed right-4 left-4 sm:left-auto sm:right-6 z-30 flex items-center justify-end gap-2.5 pointer-events-none" style="bottom: max(20px, env(safe-area-inset-bottom));">
     <button type="button" id="btnNewNote" class="pointer-events-auto h-13 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/25 flex items-center gap-2 active:scale-95 transition">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -251,14 +291,14 @@
     </button>
   </div>
 
-  <!-- 新增 / 編輯抽屜彈窗（固定靜態「自動儲存」標示，打字時零閃爍干擾，僅留刪除按鈕） -->
+  <!-- 新增 / 編輯抽屜彈窗 -->
   <div id="editorModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div id="editorPanel" class="w-full max-w-lg max-h-[90vh] min-w-0 flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden transition-colors duration-200" style="padding-bottom: max(18px, env(safe-area-inset-bottom));">
       <!-- 頂部標題列 -->
       <div class="px-5 pt-3.5 pb-2.5 flex items-center justify-between gap-2 border-b border-black/5 dark:border-white/10 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <h2 id="modalTitle" class="text-base font-extrabold truncate">新增項目</h2>
-	      <button type="button" id="btnModalPin" class="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 shrink-0 transition" title="釘選置頂">
+          <button type="button" id="btnModalPin" class="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 shrink-0 transition" title="釘選置頂">
             <span id="modalPinIcon">📌</span>
             <span id="modalPinText">釘選</span>
           </button>
@@ -297,7 +337,7 @@
           <input type="text" id="noteTitleInput" placeholder="輸入標題（例如：今日待辦、採買清單）" maxlength="50" class="w-full min-w-0 h-11 px-3.5 rounded-xl bg-white/85 dark:bg-slate-950/60 border border-slate-300/80 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
         </div>
 
-        <!-- 卡片底色選擇與自訂名稱（順序：粉 → 藍 → 黃 → 綠 → 白） -->
+        <!-- 卡片底色選擇與自訂名稱 -->
         <div class="min-w-0">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-1.5">
@@ -347,7 +387,7 @@
           </div>
         </div>
 
-        <!-- 底部操作列（僅保留刪除按鈕，所有變更已靜默自動儲存） -->
+        <!-- 底部操作列 -->
         <div class="pt-2">
           <button type="button" id="btnModalDelete" class="w-full h-12 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-extrabold text-sm flex items-center justify-center gap-1.5 active:scale-98 transition">
             <span>🗑️</span>
@@ -358,7 +398,7 @@
     </div>
   </div>
 
-  <!-- 自訂顏色名稱彈窗（順序：粉 → 藍 → 黃 → 綠 → 白） -->
+  <!-- 自訂顏色名稱彈窗 -->
   <div id="colorNamesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="colorNamesModalTitle">
     <div class="w-full max-w-sm min-w-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl">
       <div class="flex items-center justify-between mb-2">
@@ -412,18 +452,39 @@
     </div>
   </div>
 
-  <!-- 備份與還原彈窗（含 Google Apps Script 手動 / 自動雲端同步） -->
+  <!-- 備份、雲端同步與密碼鎖設定彈窗 -->
   <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
-    <div class="w-full max-w-sm min-w-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl">
+    <div class="w-full max-w-sm max-h-[90vh] overflow-y-auto min-w-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-extrabold">備份與雲端同步</h3>
+        <h3 class="text-base font-extrabold">備份、同步與隱私鎖</h3>
         <button type="button" id="btnCloseBackup" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-sm font-bold shrink-0">✕</button>
       </div>
-      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-4">
-        填入 Apps Script 網址後，可手動上傳/下載，或開啟「自動同步」在每次編輯後即時同步至 Google 試算表。
-      </p>
 
       <div class="space-y-3">
+        <!-- 隱私密碼鎖設定區塊（方案 A） -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🔒 隱私密碼鎖</span>
+            <span id="lockStatusBadge" class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400">未設定</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            開啟後，每次開啟網頁或離開畫面超過 1 分鐘需輸入密碼才能檢視內容（密碼設定可同步至雲端）。
+          </p>
+
+          <!-- 設定/變更密碼表單 -->
+          <div id="passcodeSetupArea" class="space-y-2 pt-0.5">
+            <input type="password" id="newPasscodeInput" maxlength="12" placeholder="輸入新密碼（4～12 碼）" class="w-full min-w-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+            <div class="flex items-center gap-2">
+              <button type="button" id="btnSavePasscode" class="flex-1 h-9 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs active:scale-98 transition">
+                設定 / 更新密碼
+              </button>
+              <button type="button" id="btnRemovePasscode" class="hidden h-9 px-3 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-extrabold text-xs active:scale-98 transition">
+                解除密碼
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Google 試算表雲端同步區塊 -->
         <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3 min-w-0">
           <div class="flex items-center justify-between gap-2">
@@ -484,7 +545,7 @@
   </div>
 
   <!-- 輕量提示氣泡 (Toast) -->
-  <div id="toast" class="fixed left-1/2 -translate-x-1/2 translate-y-24 opacity-0 pointer-events-none z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-bold shadow-xl transition-all duration-300 whitespace-nowrap" style="bottom: max(92px, calc(env(safe-area-inset-bottom) + 80px));"></div>
+  <div id="toast" class="fixed left-1/2 -translate-x-1/2 translate-y-24 opacity-0 pointer-events-none z-[70] px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-bold shadow-xl transition-all duration-300 whitespace-nowrap" style="bottom: max(92px, calc(env(safe-area-inset-bottom) + 80px));"></div>
 
   <script>
     (function () {
@@ -501,6 +562,10 @@
       const STORAGE_GAS_URL_KEY = 'pocket_notes_gas_url_v1';
       const STORAGE_LAST_SYNC_KEY = 'pocket_notes_last_sync_v1';
       const STORAGE_AUTO_SYNC_KEY = 'pocket_notes_auto_sync_v1';
+      const STORAGE_PASSCODE_HASH_KEY = 'pocket_notes_passcode_hash_v1';
+
+      // 背景閒置自動上鎖門檻（60 秒）
+      const AUTO_LOCK_BACKGROUND_MS = 60 * 1000;
 
       // 首頁卡片精簡預覽限制（清單最多顯示 4 筆、便簽最多顯示 4 行）
       const COMPACT_TODO_PREVIEW_LIMIT = 4;
@@ -572,12 +637,17 @@
       let deletedIds = [];
       let colorNames = { ...DEFAULT_COLOR_NAMES };
       let currentFontSize = 'small';
-      let isCompactCards = true; // 預設開啟卡片高度限制（精簡預覽）
+      let isCompactCards = true;
       let filterType = 'all';
       let filterColor = 'all';
       let searchQuery = '';
       let sortOrder = 'updatedDesc';
       let currentColumnCount = 1;
+
+      // 隱私密碼鎖狀態
+      let passcodeHash = '';
+      let isAppLocked = false;
+      let lastHiddenTimestamp = 0;
 
       // 雲端與自動同步狀態
       let isAutoSyncEnabled = false;
@@ -585,7 +655,7 @@
       let isCloudSyncing = false;
       let hasPendingLocalPush = false;
 
-      // 編輯器視窗狀態（即時自動儲存）
+      // 編輯器視窗狀態
       let currentEditingId = null;
       let currentModalType = 'note';
       let currentModalColor = 'pink';
@@ -596,6 +666,17 @@
 
       // DOM 元素快取
       const el = {
+        appMainWrapper: document.getElementById('appMainWrapper'),
+        lockScreenOverlay: document.getElementById('lockScreenOverlay'),
+        lockScreenCard: document.getElementById('lockScreenCard'),
+        unlockForm: document.getElementById('unlockForm'),
+        unlockPasswordInput: document.getElementById('unlockPasswordInput'),
+        unlockErrorMsg: document.getElementById('unlockErrorMsg'),
+        btnQuickLock: document.getElementById('btnQuickLock'),
+        lockStatusBadge: document.getElementById('lockStatusBadge'),
+        newPasscodeInput: document.getElementById('newPasscodeInput'),
+        btnSavePasscode: document.getElementById('btnSavePasscode'),
+        btnRemovePasscode: document.getElementById('btnRemovePasscode'),
         notesGrid: document.getElementById('notesGrid'),
         emptyState: document.getElementById('emptyState'),
         emptyTitle: document.getElementById('emptyTitle'),
@@ -621,6 +702,7 @@
         editorPanel: document.getElementById('editorPanel'),
         modalTitle: document.getElementById('modalTitle'),
         btnModalPin: document.getElementById('btnModalPin'),
+        modalPinIcon: document.getElementById('modalPinIcon'),
         modalPinText: document.getElementById('modalPinText'),
         autoSaveStatusText: document.getElementById('autoSaveStatusText'),
         btnCloseEditor: document.getElementById('btnCloseEditor'),
@@ -669,7 +751,148 @@
         toast: document.getElementById('toast')
       };
 
-      // 依目前螢幕寬度決定欄位數（對應 Tailwind sm: 640px、lg: 1024px）
+      // ==========================================
+      // 方案 A：全站隱私密碼鎖（SHA-256 雜湊驗證）
+      // ==========================================
+
+      async function computeSha256(text) {
+        const clean = String(text || '');
+        if (window.crypto && window.crypto.subtle) {
+          const encoder = new TextEncoder();
+          const data = encoder.encode('pocket-notes-salt:' + clean);
+          const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+        }
+        // 備援雜湊（針對非 HTTPS 本機 file:// 環境）
+        let h1 = 0xdeadbeef;
+        let h2 = 0x41c6ce57;
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+      }
+
+      function updatePasscodeUI() {
+        const hasLock = Boolean(passcodeHash);
+        if (hasLock) {
+          el.lockStatusBadge.textContent = '已啟用';
+          el.lockStatusBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300';
+          el.btnRemovePasscode.classList.remove('hidden');
+          el.btnQuickLock.classList.remove('hidden');
+          el.btnQuickLock.classList.add('flex');
+        } else {
+          el.lockStatusBadge.textContent = '未設定';
+          el.lockStatusBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+          el.btnRemovePasscode.classList.add('hidden');
+          el.btnQuickLock.classList.add('hidden');
+          el.btnQuickLock.classList.remove('flex');
+        }
+      }
+
+      function lockApp(focusInput = true) {
+        if (!passcodeHash) return;
+        // 先儲存正在編輯的草稿並關閉彈窗，避免資料遺失
+        if (!el.editorModal.classList.contains('hidden')) {
+          commitModalAutoSave({ flushPendingTodo: true });
+          renderItems();
+          el.editorModal.classList.add('hidden');
+          el.editorModal.classList.remove('flex');
+          currentEditingId = null;
+        }
+        el.backupModal.classList.add('hidden');
+        el.backupModal.classList.remove('flex');
+        el.colorNamesModal.classList.add('hidden');
+        el.colorNamesModal.classList.remove('flex');
+
+        isAppLocked = true;
+        el.unlockPasswordInput.value = '';
+        el.unlockErrorMsg.classList.add('hidden');
+        el.appMainWrapper.classList.add('invisible');
+        el.lockScreenOverlay.classList.remove('hidden');
+        el.lockScreenOverlay.classList.add('flex');
+
+        if (focusInput) {
+          setTimeout(() => el.unlockPasswordInput.focus(), 60);
+        }
+      }
+
+      function unlockApp() {
+        isAppLocked = false;
+        el.unlockPasswordInput.value = '';
+        el.unlockErrorMsg.classList.add('hidden');
+        el.lockScreenOverlay.classList.add('hidden');
+        el.lockScreenOverlay.classList.remove('flex');
+        el.appMainWrapper.classList.remove('invisible');
+      }
+
+      function initPasscodeLock() {
+        try {
+          passcodeHash = localStorage.getItem(STORAGE_PASSCODE_HASH_KEY) || '';
+        } catch (e) {}
+
+        updatePasscodeUI();
+
+        if (passcodeHash) {
+          lockApp(true);
+        }
+
+        el.unlockForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const candidate = el.unlockPasswordInput.value;
+          if (!candidate) return;
+          const hash = await computeSha256(candidate);
+          if (hash === passcodeHash) {
+            unlockApp();
+          } else {
+            el.unlockErrorMsg.classList.remove('hidden');
+            el.lockScreenCard.classList.remove('animate-shake');
+            void el.lockScreenCard.offsetWidth;
+            el.lockScreenCard.classList.add('animate-shake');
+            el.unlockPasswordInput.select();
+          }
+        });
+
+        el.btnQuickLock.addEventListener('click', () => {
+          lockApp(true);
+          showToast('畫面已鎖定');
+        });
+
+        el.btnSavePasscode.addEventListener('click', async () => {
+          const raw = el.newPasscodeInput.value.trim();
+          if (raw.length < 4 || raw.length > 12) {
+            showToast('請輸入 4 到 12 碼密碼');
+            el.newPasscodeInput.focus();
+            return;
+          }
+          passcodeHash = await computeSha256(raw);
+          try {
+            localStorage.setItem(STORAGE_PASSCODE_HASH_KEY, passcodeHash);
+          } catch (e) {}
+          el.newPasscodeInput.value = '';
+          updatePasscodeUI();
+          scheduleAutoPush();
+          showToast('隱私密碼已設定成功');
+        });
+
+        el.btnRemovePasscode.addEventListener('click', () => {
+          passcodeHash = '';
+          try {
+            localStorage.removeItem(STORAGE_PASSCODE_HASH_KEY);
+          } catch (e) {}
+          el.newPasscodeInput.value = '';
+          updatePasscodeUI();
+          unlockApp();
+          scheduleAutoPush();
+          showToast('已解除隱私密碼鎖');
+        });
+      }
+
+      // 依目前螢幕寬度決定欄位數
       function getResponsiveColumnCount() {
         const w = window.innerWidth;
         if (w >= 1024) return 3;
@@ -678,7 +901,7 @@
       }
 
       // 卡片精簡/展開狀態初始化與更新
-	  function updateCompactUI() {
+      function updateCompactUI() {
         if (isCompactCards) {
           el.btnCompactToggle.className = 'h-[40px] px-2.5 rounded-xl bg-amber-400/20 dark:bg-amber-400/15 border border-amber-400/50 text-[12px] font-extrabold text-amber-900 dark:text-amber-300 flex items-center gap-1 shadow-2xs active:scale-95 transition shrink-0 whitespace-nowrap';
           el.compactIcon.textContent = '🗂️';
@@ -709,8 +932,8 @@
         document.querySelectorAll('.font-size-btn').forEach((btn) => {
           const isActive = btn.getAttribute('data-font-size') === preset;
           btn.className = isActive
-            ? 'font-size-btn h-7 px-2.5 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950 shadow-2xs transition'
-            : 'font-size-btn h-7 px-2.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+            ? 'font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-extrabold bg-amber-400 text-slate-950 shadow-2xs transition'
+            : 'font-size-btn h-[26px] px-2 rounded-lg text-[12px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
         });
 
         try {
@@ -797,7 +1020,7 @@
         }
       }
 
-      // 渲染頂部顏色篩選列（順序：全色 → 粉 → 藍 → 黃 → 綠 → 白）
+      // 渲染頂部顏色篩選列
       function renderColorFilterBar() {
         el.colorFilterBar.innerHTML = '';
 
@@ -805,8 +1028,8 @@
         allBtn.type = 'button';
         allBtn.setAttribute('data-filter-color', 'all');
         allBtn.className = filterColor === 'all'
-          ? 'filter-chip active h-8 px-3 rounded-full text-xs font-bold bg-slate-800 text-white dark:bg-amber-400 dark:text-slate-950 shrink-0 transition'
-          : 'filter-chip h-8 px-2.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 shrink-0 transition';
+          ? 'filter-chip active h-[30px] px-3 rounded-full text-[12px] font-bold bg-slate-800 text-white dark:bg-amber-400 dark:text-slate-950 shrink-0 transition'
+          : 'filter-chip h-[30px] px-2.5 rounded-full text-[12px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 shrink-0 transition';
         allBtn.textContent = '全色';
         el.colorFilterBar.appendChild(allBtn);
 
@@ -816,8 +1039,8 @@
           btn.type = 'button';
           btn.setAttribute('data-filter-color', key);
           btn.className = isActive
-            ? 'filter-chip active h-8 px-3 rounded-full text-xs font-bold bg-slate-800 text-white dark:bg-amber-400 dark:text-slate-950 flex items-center gap-1.5 shrink-0 transition'
-            : 'filter-chip h-8 px-2.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shrink-0 transition';
+            ? 'filter-chip active h-[30px] px-3 rounded-full text-[12px] font-bold bg-slate-800 text-white dark:bg-amber-400 dark:text-slate-950 flex items-center gap-1.5 shrink-0 transition'
+            : 'filter-chip h-[30px] px-2.5 rounded-full text-[12px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shrink-0 transition';
 
           const dot = document.createElement('span');
           dot.className = `w-3 h-3 rounded-full border shrink-0 ${COLOR_THEMES[key].dot}`;
@@ -966,7 +1189,7 @@
           });
       }
 
-      // 建立單張卡片 DOM 元素（支援精簡預覽限制高度，點擊卡片開啟完整抽屜）
+      // 建立單張卡片 DOM 元素
       function createCardElement(item) {
         const theme = COLOR_THEMES[item.color] || COLOR_THEMES.pink;
         const isList = item.type === 'list';
@@ -1012,7 +1235,7 @@
             ? 'bg-black/10 dark:bg-white/15 opacity-100'
             : 'opacity-45 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10'
         }`;
-		pinBtn.title = item.pinned ? '取消置頂' : '釘選置頂';
+        pinBtn.title = item.pinned ? '取消置頂' : '釘選置頂';
         pinBtn.textContent = item.pinned ? '📍' : '📌';
         pinBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -1068,7 +1291,6 @@
             const ul = document.createElement('ul');
             ul.className = 'space-y-1.5';
 
-            // 精簡模式下優先顯示未完成項目，最多顯示 COMPACT_TODO_PREVIEW_LIMIT 筆
             let visibleTodos = item.todos;
             let hiddenCount = 0;
 
@@ -1105,7 +1327,6 @@
 
             bodyDiv.appendChild(ul);
 
-            // 若有被收合的項目，顯示點擊展開提示條
             if (hiddenCount > 0) {
               const moreHint = document.createElement('div');
               moreHint.className = `mt-2.5 py-1.5 px-2.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${theme.badge}`;
@@ -1152,7 +1373,6 @@
           contentEl.textContent = rawContent || '（無內容）';
           bodyDiv.appendChild(contentEl);
 
-          // 若便簽行數或字數較多，精簡模式下顯示點擊展開提示條
           const lineCount = rawContent.split('\n').length;
           if (isCompactCards && (lineCount > 4 || rawContent.length > 110)) {
             const moreHint = document.createElement('div');
@@ -1172,13 +1392,13 @@
         return card;
       }
 
-      // 渲染主畫面卡片列表（水平輪流分配到各欄，確保置頂項目排在每一欄的最上方）
+      // 渲染主畫面卡片列表
       function renderItems() {
         const filtered = getFilteredItems();
         const noteCount = items.filter((i) => i.type === 'note').length;
         const listCount = items.filter((i) => i.type === 'list').length;
         const doneListCount = items.filter(isListCompleted).length;
-        el.noteStatsText.textContent = `${noteCount}*便簽 · ${listCount}*清單（${doneListCount}*已完成）`;
+        el.noteStatsText.textContent = `${noteCount} 便簽 · ${listCount} 清單（${doneListCount} 已完成）`;
 
         if (filtered.length === 0) {
           el.notesGrid.innerHTML = '';
@@ -1252,7 +1472,7 @@
         showToast(item.pinned ? '已釘選置頂' : '已取消置頂');
       }
 
-      // 切換編輯器內的模式（「便簽」或「待辦清單」）
+      // 切換編輯器內的模式
       function setEditorMode(mode, shouldAutoSave = false) {
         currentModalType = mode === 'list' ? 'list' : 'note';
         const isList = currentModalType === 'list';
@@ -1392,25 +1612,24 @@
         el.colorNamesModal.classList.remove('flex');
       }
 
-	  // 更新編輯器內釘選按鈕狀態
+      // 更新編輯器內釘選按鈕狀態
       function updateModalPinUI() {
-        const iconEl = document.getElementById('modalPinIcon');
         if (currentModalPinned) {
           el.btnModalPin.className = 'h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-amber-400 text-slate-950 shrink-0 transition';
-          if (iconEl) iconEl.textContent = '📍';
+          if (el.modalPinIcon) el.modalPinIcon.textContent = '📍';
           el.modalPinText.textContent = '已釘選';
         } else {
           el.btnModalPin.className = 'h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 shrink-0 transition';
-          if (iconEl) iconEl.textContent = '📌';
+          if (el.modalPinIcon) el.modalPinIcon.textContent = '📌';
           el.modalPinText.textContent = '釘選';
         }
       }
 
       // ==========================================
-      // 靜默即時自動儲存引擎（做法 B：固定靜態小字，不跳動閃爍、不打字時重繪背景）
+      // 靜默即時自動儲存引擎
       // ==========================================
 
-      function setAutoSaveIndicator(state) {
+      function setAutoSaveIndicator() {
         if (el.autoSaveStatusText) {
           el.autoSaveStatusText.textContent = '自動儲存';
           el.autoSaveStatusText.className = 'text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none';
@@ -1428,7 +1647,6 @@
         clearTimeout(modalAutoSaveTimer);
         if (el.editorModal.classList.contains('hidden')) return;
 
-        // 若關閉視窗時待辦輸入框還有未按＋的文字，一併收錄進清單
         if (flushPendingTodo && currentModalType === 'list') {
           const pendingTodoText = el.newTodoInput.value.trim();
           if (pendingTodoText) {
@@ -1449,7 +1667,6 @@
 
         const isEmpty = !title && (currentModalType === 'note' ? !content : cleanedTodos.length === 0);
 
-        // 若為全新項目且尚未輸入任何實質內容，暫不建立空白卡片
         if (!currentEditingId && isEmpty) {
           return;
         }
@@ -1516,7 +1733,7 @@
           currentModalPinned = Boolean(existingItem.pinned);
           setModalColor(existingItem.color || 'pink', false);
           setEditorMode(existingItem.type || 'note', false);
-          setAutoSaveIndicator('saved');
+          setAutoSaveIndicator();
         } else {
           currentEditingId = null;
           el.modalTitle.textContent = defaultMode === 'list' ? '新增待辦清單' : '新增便簽';
@@ -1527,7 +1744,7 @@
           currentModalPinned = false;
           setModalColor(filterColor !== 'all' ? filterColor : (defaultMode === 'list' ? 'blue' : 'pink'), false);
           setEditorMode(defaultMode, false);
-          setAutoSaveIndicator('idle');
+          setAutoSaveIndicator();
         }
 
         updateModalPinUI();
@@ -1548,7 +1765,7 @@
 
       function closeEditorModal() {
         commitModalAutoSave({ flushPendingTodo: true });
-        renderItems(); // 關閉編輯視窗時才一次更新首頁卡片，打字期間背景完全靜止
+        renderItems();
         el.editorModal.classList.add('hidden');
         el.editorModal.classList.remove('flex');
         currentEditingId = null;
@@ -1606,6 +1823,7 @@
           version: 2,
           exportedAt: new Date().toISOString(),
           colorNames,
+          passcodeHash,
           deletedIds,
           items
         };
@@ -1649,6 +1867,12 @@
               renderColorFilterBar();
             }
 
+            if (parsed && typeof parsed.passcodeHash === 'string' && parsed.passcodeHash) {
+              passcodeHash = parsed.passcodeHash;
+              try { localStorage.setItem(STORAGE_PASSCODE_HASH_KEY, passcodeHash); } catch (err) {}
+              updatePasscodeUI();
+            }
+
             const existingMap = new Map(items.map((i) => [i.id, i]));
             let addedCount = 0;
 
@@ -1678,7 +1902,7 @@
       }
 
       // ==========================================
-      // Google Apps Script 雲端同步（強化版：防覆蓋 + 刪除同步）
+      // Google Apps Script 雲端同步
       // ==========================================
 
       function updateAutoSyncUI() {
@@ -1758,7 +1982,7 @@
         });
       }
 
-      // 防抖自動上傳（變更後 800ms 自動背景上傳）
+      // 防抖自動上傳
       function scheduleAutoPush() {
         if (!isAutoSyncEnabled) return;
         const url = (el.gasUrlInput.value || localStorage.getItem(STORAGE_GAS_URL_KEY) || '').trim();
@@ -1803,6 +2027,7 @@
             version: 2,
             exportedAt: new Date().toISOString(),
             colorNames,
+            passcodeHash,
             deletedIds: deletedIds.slice(-300),
             items
           };
@@ -1902,6 +2127,14 @@
             }
           }
 
+          // 若雲端有設定密碼且本機尚未設定，自動同步套用密碼鎖
+          if (typeof parsed.passcodeHash === 'string' && parsed.passcodeHash && !passcodeHash) {
+            passcodeHash = parsed.passcodeHash;
+            try { localStorage.setItem(STORAGE_PASSCODE_HASH_KEY, passcodeHash); } catch (err) {}
+            updatePasscodeUI();
+            lockApp(true);
+          }
+
           const cloudDeleted = Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [];
           const combinedDeletedSet = new Set([...deletedIds, ...cloudDeleted]);
           deletedIds = Array.from(combinedDeletedSet).slice(-300);
@@ -1961,7 +2194,7 @@
             el.backupModal.classList.add('hidden');
             el.backupModal.classList.remove('flex');
             showToast(`雲端還原完成（同步 ${updatedCount} 筆）`);
-          } else if (updatedCount > 0) {
+          } else if (updatedCount > 0 && !isAppLocked) {
             showToast(`已從雲端同步 ${updatedCount} 筆更新`);
           }
         } catch (err) {
@@ -1980,7 +2213,7 @@
         }
       }
 
-      // 重新整理按鈕行為（先同步未上傳變更並拉取最新雲端資料，再重新載入頁面）
+      // 重新整理按鈕行為
       async function handlePageRefresh() {
         if (el.refreshIcon) {
           el.refreshIcon.classList.add('rotate-360');
@@ -2005,8 +2238,8 @@
       function applyTheme(isDark) {
         document.documentElement.classList.toggle('dark', isDark);
         el.btnThemeToggle.innerHTML = isDark
-          ? `<svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
-          : `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+          ? `<svg class="w-[15px] h-[15px] text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
+          : `<svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
       }
 
       function initTheme() {
@@ -2025,7 +2258,6 @@
 
       // 事件綁定
       function bindEvents() {
-        // 視窗縮放跨越斷點時自動重排欄位數
         window.addEventListener('resize', () => {
           const nextCols = getResponsiveColumnCount();
           if (nextCols !== currentColumnCount) {
@@ -2033,10 +2265,8 @@
           }
         });
 
-        // 重新整理頁面按鈕
         el.btnRefreshPage.addEventListener('click', handlePageRefresh);
 
-        // 切換首頁卡片高度限制（精簡預覽 / 全部展開）
         el.btnCompactToggle.addEventListener('click', () => {
           isCompactCards = !isCompactCards;
           try {
@@ -2081,8 +2311,8 @@
           document.querySelectorAll('.type-chip').forEach((chip) => {
             const active = chip === btn;
             chip.className = active
-              ? 'type-chip h-7 px-3 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs transition'
-              : 'type-chip h-7 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
+              ? 'type-chip h-[28px] px-3 rounded-lg text-[12px] font-extrabold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs transition'
+              : 'type-chip h-[28px] px-3 rounded-lg text-[12px] font-bold text-slate-600 dark:text-slate-400 transition';
           });
 
           renderItems();
@@ -2163,7 +2393,6 @@
           showToast('已更新顏色分類名稱');
         });
 
-        // 標題與內容即時自動儲存
         el.noteTitleInput.addEventListener('input', () => {
           scheduleModalAutoSave();
         });
@@ -2224,12 +2453,18 @@
           } catch (e) {}
         });
 
-        // 切換分頁或關閉視窗前確保最後變更已寫入
+        // 切換分頁或回到背景時的存檔與自動上鎖
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'hidden') {
+            lastHiddenTimestamp = Date.now();
             commitModalAutoSave({ flushPendingTodo: false });
-          } else if (document.visibilityState === 'visible' && isAutoSyncEnabled) {
-            pullFromGoogleSheets({ silent: true });
+          } else if (document.visibilityState === 'visible') {
+            if (passcodeHash && lastHiddenTimestamp && (Date.now() - lastHiddenTimestamp >= AUTO_LOCK_BACKGROUND_MS)) {
+              lockApp(true);
+            }
+            if (isAutoSyncEnabled) {
+              pullFromGoogleSheets({ silent: true });
+            }
           }
         });
 
@@ -2242,6 +2477,7 @@
       initCompactMode();
       initFontSize();
       initTheme();
+      initPasscodeLock();
       loadColorNames();
       loadItems();
       renderColorFilterBar();
