@@ -117,10 +117,10 @@
         </svg>
       </div>
       <h2 id="lockScreenTitle" class="text-lg font-extrabold">Pocket Notes 已鎖定</h2>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">請輸入隱私密碼以檢視便簽與清單</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">請輸入 4–12 碼數字密碼以檢視便簽與清單</p>
 
       <form id="unlockForm" class="mt-5 space-y-3">
-        <input type="password" id="unlockPasswordInput" inputmode="text" autocomplete="current-password" placeholder="輸入密碼..." class="w-full h-12 px-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-center text-base font-extrabold tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-400">
+        <input type="password" id="unlockPasswordInput" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="current-password" placeholder="輸入 4～12 碼數字密碼..." class="w-full h-12 px-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-center text-base font-extrabold tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-400">
         <p id="unlockErrorMsg" class="hidden text-xs font-bold text-rose-500">密碼錯誤，請再試一次</p>
         <button type="submit" class="w-full h-12 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-sm shadow-sm active:scale-98 transition">
           解鎖進入
@@ -134,7 +134,7 @@
 
     <!-- 頂部導覽列 -->
     <header id="appHeader" class="sticky top-0 z-20 -mx-4 px-4 py-3 bg-slate-100/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
-	  <!-- 第一行：左側 Logo + 雙層標題 / 右側功能鈕（鎖定、重新整理、備份同步） -->
+      <!-- 第一行：左側 Logo + 雙層標題 / 右側功能鈕（鎖定、重新整理、備份同步） -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-[40px] h-[40px] rounded-xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center text-slate-900 shadow-sm shrink-0">
@@ -461,19 +461,19 @@
       </div>
 
       <div class="space-y-3">
-        <!-- 隱私密碼鎖設定區塊（方案 A） -->
+        <!-- 隱私密碼鎖設定區塊（限制 4–12 位數字） -->
         <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5 min-w-0">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🔒 隱私密碼鎖</span>
             <span id="lockStatusBadge" class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400">未設定</span>
           </div>
           <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            開啟後，每次開啟網頁或離開畫面超過 1 分鐘需輸入密碼才能檢視內容（密碼設定可同步至雲端）。
+            開啟後，每次開啟網頁或離開畫面超過 1 分鐘需輸入 4–12 位數字密碼才能檢視內容（密碼設定可同步至雲端）。
           </p>
 
           <!-- 設定/變更密碼表單 -->
           <div id="passcodeSetupArea" class="space-y-2 pt-0.5">
-            <input type="password" id="newPasscodeInput" maxlength="12" placeholder="輸入新密碼（4～12 碼）" class="w-full min-w-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+            <input type="password" id="newPasscodeInput" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="輸入新密碼（4～12 位純數字）" class="w-full min-w-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
             <div class="flex items-center gap-2">
               <button type="button" id="btnSavePasscode" class="flex-1 h-9 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs active:scale-98 transition">
                 設定 / 更新密碼
@@ -752,8 +752,12 @@
       };
 
       // ==========================================
-      // 方案 A：全站隱私密碼鎖（SHA-256 雜湊驗證）
+      // 全站隱私密碼鎖（4–12 位純數字 + SHA-256 雜湊）
       // ==========================================
+
+      function isValidNumericPasscode(str) {
+        return /^\d{4,12}$/.test(String(str || ''));
+      }
 
       async function computeSha256(text) {
         const clean = String(text || '');
@@ -841,6 +845,16 @@
           lockApp(true);
         }
 
+        // 即時過濾非數字輸入，限制最多 12 碼
+        [el.unlockPasswordInput, el.newPasscodeInput].forEach((inputEl) => {
+          inputEl.addEventListener('input', () => {
+            const digitsOnly = inputEl.value.replace(/\D/g, '').slice(0, 12);
+            if (inputEl.value !== digitsOnly) {
+              inputEl.value = digitsOnly;
+            }
+          });
+        });
+
         el.unlockForm.addEventListener('submit', async (e) => {
           e.preventDefault();
           const candidate = el.unlockPasswordInput.value;
@@ -864,8 +878,8 @@
 
         el.btnSavePasscode.addEventListener('click', async () => {
           const raw = el.newPasscodeInput.value.trim();
-          if (raw.length < 4 || raw.length > 12) {
-            showToast('請輸入 4 到 12 碼密碼');
+          if (!isValidNumericPasscode(raw)) {
+            showToast('請輸入 4 到 12 位純數字密碼');
             el.newPasscodeInput.focus();
             return;
           }
@@ -876,7 +890,7 @@
           el.newPasscodeInput.value = '';
           updatePasscodeUI();
           scheduleAutoPush();
-          showToast('隱私密碼已設定成功');
+          showToast('隱私數字密碼已設定成功');
         });
 
         el.btnRemovePasscode.addEventListener('click', () => {
